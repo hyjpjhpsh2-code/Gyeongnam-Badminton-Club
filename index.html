@@ -369,6 +369,7 @@ button.who:hover { background: var(--hit); }
         <div class="setting"><label for="easy">왕초보 기준</label><select class="field" id="easy"></select><span class="hint">왕초보와 같은 경기에 들어가는 횟수를 최소로 줄이고 고르게 나눕니다. 다음에 뽑는 대진부터 적용됩니다.</span></div>
         <div class="setting"><label class="check"><input type="checkbox" id="fx">추첨, 팀 배정 연출 보기</label></div>
         <button class="btn main" type="button" id="split">청백 팀 나누기</button>
+        <button class="btn warn" type="button" id="reset" hidden>팀, 대진 초기화</button>
         <button class="btn" type="button" id="undoMatch2" hidden></button>
         <p class="alert" id="teamWarn"></p>
       </div>
@@ -980,6 +981,6 @@ function endDrag(e, drop) {
 window.addEventListener('pointerup', e => endDrag(e, true));
 window.addEventListener('pointercancel', e => endDrag(e, false));
 </script>
-<script src="match.js?v=ad65ef14"></script>
+<script src="match.js?v=dcc02ae0"></script>
 </body>
 </html>

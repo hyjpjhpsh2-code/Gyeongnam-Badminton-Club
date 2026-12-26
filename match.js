@@ -236,6 +236,7 @@ function renderMatch() {
   renderLate();
   $('split').textContent = teams ? '팀 다시 나누기' : '청백 팀 나누기';
   $('split').classList.toggle('main', !teams);
+  $('reset').hidden = !teams && !data.rounds.length;
   const outs = data.players.filter(p => p.present && p.out);
   $('teamWarn').textContent = [['레벨 미정이라 팀과 대진에서 빠지는 사람', noLevel], ['경기에서 제외한 사람', outs]].filter(x => x[1].length).map(([t, l]) => `${t}: ${l.map(p => p.name).join(', ')}`).join('. ');
   $('teamBox').hidden = $('roundBox').hidden = !teams;
@@ -628,6 +629,15 @@ $('split').onclick = () => {
   data.rounds = []; data.settings.finale = false; picked = null; view = dock = null;
   change('팀 나누기');
   if (data.settings.fx) Fx.split({ blue: members('blue').map(p => p.name), white: members('white').map(p => p.name) });
+};
+// 팀, 대진, 점수, 경기 제외를 모두 비운다. 명단, 레벨, 참석 여부, 경기 설정은 그대로 둔다
+$('reset').onclick = () => {
+  if (!data || !confirm('팀, 대진, 점수를 모두 지우고 처음 상태로 돌아갈까요?\n명단, 레벨, 참석 여부는 그대로 남습니다.')) return;
+  for (const p of data.players) { p.team = null; p.out = false; }
+  data.rounds = []; data.settings.finale = false; picked = null; view = dock = null;
+  $('setup').open = true;
+  change('팀, 대진 초기화');
+  toast('팀과 대진을 모두 비웠습니다. 잘못 눌렀다면 되돌리기를 누르세요.');
 };
 function setTarget(v) {
   if (!data) return;
