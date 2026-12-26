@@ -1,13 +1,12 @@
 // 웹(GitHub Pages)용 저장소. 노트북 서버 대신 Firebase에 읽고 쓴다.
-// open: 레벨을 뺀 공개 자료, scores: 경기별 점수(누구나 빈 점수를 넣을 수 있음), private/<비밀번호로 만든 열쇠>: 레벨을 포함한 전체 자료
+// open: 레벨을 뺀 공개 자료, scores: 경기별 점수(운영진만 씀), private/<비밀번호로 만든 열쇠>: 레벨을 포함한 전체 자료
 // 비밀번호가 맞는지는 Firebase 보안 규칙이 확인하므로, 페이지 소스를 봐도 레벨을 볼 수 없다
 const Cloud = (() => {
   const SDK = 'https://www.gstatic.com/firebasejs/10.8.0/', ROOT = 'gnclub', KEY = 'gnclubKey';
   const CONFIG = {"databaseURL":"https://gyeongnam-club-default-rtdb.asia-southeast1.firebasedatabase.app"};
   const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-  const full = s => !!s && s[0] !== null && s[1] !== null;
   let key = localStorage.getItem(KEY), D, db, open, scores, all = null; // all: 로그인했을 때의 전체 자료
-  let seen = {}, drafts = {}; // seen: 화면이 마지막으로 받은 점수, drafts: 회원이 한쪽만 넣은 점수
+  let seen = {}; // 화면이 마지막으로 받은 점수
   const path = p => D.ref(db, ROOT + '/' + p);
   const parse = s => { const v = s.val(); return v ? { ...JSON.parse(v.json), rev: v.rev } : null; };
   const at = id => scores[id] || [null, null];
@@ -20,8 +19,8 @@ const Cloud = (() => {
     listen('open', s => { open = parse(s); again?.(); }),
     listen('scores', s => { scores = Object.fromEntries(Object.entries(s.val() || {}).map(([id, v]) => [id, [v.a ?? null, v.b ?? null]])); again?.(); })
   ]);
-  const withScores = (d, pick = at) => ({ ...d, rounds: d.rounds.map(r => ({ ...r, matches: r.matches.map(m => ({ ...m, score: [...pick(m.id)] })) })) });
-  const current = () => key ? withScores(all) : withScores(open, id => full(at(id)) ? at(id) : drafts[id] || at(id));
+  const withScores = d => ({ ...d, rounds: d.rounds.map(r => ({ ...r, matches: r.matches.map(m => ({ ...m, score: [...at(m.id)] })) })) });
+  const current = () => Engine.upgrade(withScores(key ? all : open));
   const matches = d => d.rounds.flatMap(r => r.matches);
 
   /* ---------- 현황판 ---------- */
@@ -74,7 +73,7 @@ const Cloud = (() => {
       if (pw.value !== pw2.value) return msg.textContent = '두 비밀번호가 다릅니다.';
       go.disabled = true; msg.textContent = '저장 중';
       try {
-        const d = JSON.parse((await file.files[0].text()).replace(/^\uFEFF/, '')), bad = Shared.clean(d);
+        const d = Engine.upgrade(JSON.parse((await file.files[0].text()).replace(/^\uFEFF/, ''))), bad = Shared.clean(d);
         if (typeof bad === 'string') throw new Error(bad);
         const k = await keyOf(pw.value);
         await D.set(path('secret'), k).catch(() => {}); // 이미 정해져 있으면 그 비밀번호와 같아야 한다
@@ -122,7 +121,7 @@ const Cloud = (() => {
     const slow = setTimeout(() => status('인터넷 연결을 기다리는 중입니다. 연결되면 저장됩니다. 페이지를 닫지 마세요.', true), 6000);
     try { return await job; } finally { clearTimeout(slow); }
   }
-  // 점수는 달라진 것만 따로 쓴다. 그래야 회원이 방금 넣은 점수를 운영진의 저장이 덮어쓰지 않는다
+  // 점수는 달라진 것만 따로 쓴다
   async function put(body) {
     const next = Shared.clean(body);
     if (typeof next === 'string') return { code: 400, json: { error: next } };
@@ -143,25 +142,10 @@ const Cloud = (() => {
       throw new Error('새로고침한 뒤 다시 로그인하세요.');
     }
   }
-  const agreed = new Set();
-  async function putScores(body) {
-    for (const m of matches(body)) {
-      if (full(at(m.id))) { delete drafts[m.id]; continue; }
-      drafts[m.id] = [...m.score];
-      if (!full(m.score)) continue;
-      const tag = m.id + m.score;
-      if (!agreed.has(tag) && !confirm(`${m.score.join(' : ')} (청 : 백) 점수를 저장할까요?\n저장한 뒤에는 운영진만 고칠 수 있습니다.`)) { delete drafts[m.id]; continue; }
-      agreed.add(tag);
-      try { await patient(D.set(path('scores/' + m.id), { a: m.score[0], b: m.score[1] })); }
-      catch { toast('다른 사람이 먼저 점수를 넣은 경기입니다.'); }
-      delete drafts[m.id]; agreed.delete(tag);
-    }
-    return { code: 200, json: { rev: body.rev } };
-  }
   function give() { const d = structuredClone(current()); seen = Object.fromEntries(matches(d).map(m => [m.id, [...at(m.id)]])); return d; }
   async function api(method, body) {
     await ready;
-    return method === 'GET' ? { code: 200, json: give() } : guest ? putScores(body) : put(body);
+    return method === 'GET' ? { code: 200, json: give() } : guest ? { code: 200, json: { rev: body.rev } } : put(body);
   }
   const line = d => d.rev + matches(d).map(m => m.id + m.score).join();
   const changed = (a, b) => line(a) !== line(b);

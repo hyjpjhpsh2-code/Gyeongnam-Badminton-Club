@@ -12,10 +12,10 @@ function clean(body) {
     levels.push({ name: l.name.trim(), meaning: l.meaning.trim(), easy: l.easy });
   }
   if (!int(body.settings.target, 5, 50) || !int(body.settings.courts, 1, 12)) return '내기 점수나 코트 수가 올바르지 않습니다.';
-  const { target, courts, fx, recordsPublic, finale } = body.settings;
+  const { target, courts, fx, recordsPublic, finale, ended, staff, together } = body.settings;
   const bool = v => typeof v === 'boolean';
-  if (![fx, recordsPublic, finale].every(bool)) return '페이지가 예전 버전입니다. 새로고침하세요.';
-  const settings = { target, courts, fx, recordsPublic, finale };
+  if (![fx, recordsPublic, finale, ended].every(bool) || !Array.isArray(staff) || !Array.isArray(together)) return '페이지가 예전 버전입니다. 새로고침하세요.';
+  const settings = { target, courts, fx, recordsPublic, finale, ended };
   if (body.players.length > 300) return '인원이 너무 많습니다.';
   const ids = new Set(), names = new Set(), players = [];
   for (const p of body.players) {
@@ -31,6 +31,8 @@ function clean(body) {
     ids.add(p.id); names.add(name);
     players.push({ id: p.id, name, level: p.level, front: p.front, back: p.back, team: p.team, present: p.present === true, out: p.out, extra: p.extra === true });
   }
+  settings.staff = [...new Set(staff.filter(id => ids.has(id)))];
+  settings.together = together.filter(x => Array.isArray(x) && x.length === 2 && x[0] !== x[1] && x.every(id => ids.has(id))).slice(0, 50).map(x => [...x]);
   const seen = new Set(), pairs = [];
   for (const c of body.pairs) {
     const key = [c?.a, c?.b].sort().join('|');
@@ -50,10 +52,10 @@ function clean(body) {
         for (const id of side) { if (!ids.has(id) || used.has(id)) return '대진 정보가 올바르지 않습니다.'; used.add(id); }
       }
       if (!Array.isArray(m.score) || m.score.length !== 2 || !m.score.every(v => v === null || int(v, 0, 99))) return '점수가 올바르지 않습니다.';
-      if (typeof m.id !== 'string' || !m.id || m.id.length > 30 || matchIds.has(m.id) || !int(m.court, 0, 12) || !bool(m.double)) return '대진 정보가 올바르지 않습니다.';
+      if (typeof m.id !== 'string' || !m.id || m.id.length > 30 || matchIds.has(m.id) || !int(m.court, 0, 12) || !bool(m.double) || !bool(m.on)) return '대진 정보가 올바르지 않습니다.';
       if (!int(m.seq, 0, 1e6)) return '페이지가 예전 버전입니다. 새로고침하세요.';
       matchIds.add(m.id);
-      matches.push({ id: m.id, court: m.court, seq: m.seq, blue: [...m.blue], white: [...m.white], score: [...m.score], double: m.double });
+      matches.push({ id: m.id, court: m.court, seq: m.seq, blue: [...m.blue], white: [...m.white], score: [...m.score], double: m.double, on: m.on });
     }
     rounds.push({ target: x.target, pulled: [...new Set(x.pulled)], matches });
   }
@@ -63,23 +65,23 @@ function clean(body) {
 function boardView(d) {
   const name = Object.fromEntries(d.players.map(p => [p.id, p.name])), list = Engine.records(d);
   const team = t => d.players.filter(p => p.present && !p.out && p.team === t).map(p => p.name).sort((a, b) => a.localeCompare(b, 'ko'));
-  const view = ({ m, no, k }) => ({ id: m.id, no, k, court: m.court, blue: m.blue.map(i => name[i]), white: m.white.map(i => name[i]), score: m.score, double: m.double });
+  const view = ({ m, no, k }) => ({ id: m.id, no, k, court: m.court, blue: m.blue.map(i => name[i]), white: m.white.map(i => name[i]), score: m.score, double: m.double, on: !!m.on });
   const next = Engine.waiting(d), queued = new Set(next.flatMap(x => [...x.m.blue, ...x.m.white]));
   return {
     event: d.event, rev: d.rev,
-    target: d.settings.target, fx: d.settings.fx, finale: d.settings.finale, ...Engine.totals(d.rounds),
+    target: d.settings.target, fx: d.settings.fx, finale: d.settings.finale, ended: !!d.settings.ended, ...Engine.totals(d.rounds),
     teams: { blue: team('blue'), white: team('white') },
     courts: Engine.onCourts(d.rounds).map(view), next: next.map(x => ({ ...view(x), ok: x.ok })),
     resting: Engine.resting(d).filter(p => !queued.has(p.id)).map(p => ({ name: p.name, team: p.team })),
-    records: d.settings.recordsPublic ? list : null, honors: d.settings.recordsPublic ? Engine.honors(list) : []
+    records: d.settings.recordsPublic || d.settings.ended ? list : null, honors: d.settings.recordsPublic || d.settings.ended ? Engine.honors(list) : []
   };
 }
 
-// 누구나 읽는 자료. 레벨, 전후위 조정, 궁합, 왕초보 기준, 불참자와 제외 표시를 뺀다. names: 참석자 이름(가나다순)
+// 누구나 읽는 자료. 레벨, 전후위 조정, 궁합, 같은 편 조건, 왕초보 기준, 불참자와 제외 표시를 뺀다. names: 참석자 이름(가나다순)
 function openView(d) {
   const used = new Set(d.rounds.flatMap(r => r.matches.flatMap(m => [...m.blue, ...m.white]))), on = p => p.present && !p.out;
   return {
-    event: d.event, settings: d.settings, levels: [{ name: '', meaning: '', easy: false }], pairs: [],
+    event: d.event, settings: { ...d.settings, together: [] }, levels: [{ name: '', meaning: '', easy: false }], pairs: [],
     names: d.players.filter(p => p.present).map(p => p.name).sort((a, b) => a.localeCompare(b, 'ko')),
     players: d.players.filter(p => used.has(p.id) || (on(p) && p.team && p.level)).map(p => ({ id: p.id, name: p.name, level: 1, front: 0, back: 0, team: p.team, present: on(p), out: false, extra: false })),
     rounds: d.rounds.map(r => ({ target: r.target, pulled: r.pulled.filter(id => used.has(id)), matches: r.matches.map(m => ({ ...m, score: [null, null] })) }))

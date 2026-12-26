@@ -19,11 +19,13 @@ const Engine = (() => {
   }
 
   // 인원을 반으로 나누고 종합, 전위, 후위 평균과 실력 분포가 비슷해지도록 맞바꾼다
-  function splitTeams(players) {
+  // together: 같은 팀이어야 하는 두 사람 목록
+  function splitTeams(players, together = []) {
     const half = Math.floor(players.length / 2) + (players.length % 2 && Math.random() < 0.5 ? 1 : 0);
     const mean = avg(players, value);
     const spread = p => (value(p) - mean) ** 2;
-    const cost = (a, b) => 4 * Math.abs(avg(a, value) - avg(b, value)) + Math.abs(avg(a, front) - avg(b, front))
+    const duos = together.map(two => two.map(id => players.find(p => p.id === id))).filter(two => two.every(Boolean));
+    const cost = (a, b) => 100 * duos.filter(([x, y]) => a.includes(x) !== a.includes(y)).length + 4 * Math.abs(avg(a, value) - avg(b, value)) + Math.abs(avg(a, front) - avg(b, front))
       + Math.abs(avg(a, back) - avg(b, back)) + 0.3 * Math.abs(avg(a, spread) - avg(b, spread));
     const found = [];
     for (let t = 0; t < 25; t++) {
@@ -72,14 +74,35 @@ const Engine = (() => {
     return { easy, count };
   }
 
+  /* ---------- 현장 조건: 운영진 휴식, 한 번은 같은 편 ---------- */
+  // 참석한 운영진과, 동시에 뛸 수 있는 최대 인원. 한 명은 늘 코트 밖에서 진행을 맡는다
+  function crew(d) {
+    const set = new Set((d.settings.staff || []).filter(id => d.players.some(p => p.id === id && p.present && !p.out)));
+    return { set, max: set.size ? set.size - 1 : Infinity };
+  }
+  const staffIn = (set, matches) => matches.reduce((n, m) => n + [...m.blue, ...m.white].filter(id => set.has(id)).length, 0);
+  // 한 라운드나 지금 코트에 운영진이 모두 들어가 있는지
+  function crewShort(d) {
+    const { set, max } = crew(d);
+    return staffIn(set, playing(d.rounds).map(x => x.m)) > max || d.rounds.some(r => staffIn(set, r.matches.filter(m => !scored(m))) > max);
+  }
+  // 한 번은 같은 편으로 뛰어야 하는데 아직 못 뛴 두 사람
+  function musts(d, rounds = d.rounds) {
+    const { partner } = history(rounds);
+    return (d.settings.together || []).filter(([a, b]) => !partner[key(a, b)] && [a, b].every(id => d.players.some(p => p.id === id)));
+  }
+  // 대진을 짤 때 넘기는 조건. keep: 같은 라운드에 그대로 두는 경기, live: 지금 코트에 있는 경기
+  const plan = (d, rounds, keep = [], live = playing(d.rounds).map(x => x.m)) => ({ staff: crew(d), musts: musts(d, [...rounds, { matches: keep }]), keep, live });
+
   // 네 사람을 한 코트에 넣었을 때의 나쁨 점수: 전력 차, 파트너 반복, 상대 반복, 파트너끼리 실력 차, 왕초보와 뛰는 부담
-  function judge(pairs, h, { easy, count }) {
+  function judge(pairs, h, { easy, count }, must = []) {
+    const want = new Set(must.map(x => key(...x)));
     const bonus = Object.fromEntries(pairs.map(x => [key(x.a, x.b), x.bonus])), memo = {};
     const side = (a, b) => {
       const k = key(a.id, b.id);
       return memo[k] ??= {
         power: pairPower(a, b, bonus[k]),
-        bad: 12 * (h.partner[k] || 0) + 1.5 * Math.max(0, Math.abs(value(a) - value(b)) - 4) ** 2
+        bad: (want.has(k) ? -1000 : 0) + 12 * (h.partner[k] || 0) + 1.5 * Math.max(0, Math.abs(value(a) - value(b)) - 4) ** 2
       };
     };
     // 이미 왕초보와 뛴 사람일수록 부담이 커진다. 왕초보끼리 한 경기에 모이면 부담을 지는 사람이 줄어든다
@@ -91,54 +114,79 @@ const Engine = (() => {
     };
   }
 
-  // 한 라운드를 짠다. 앞 라운드의 구성만 보고 점수나 끝난 순서는 보지 않으므로, 언제 뽑아도 조건이 같다
-  // 적게 뛴 사람, 직전 라운드에 쉰 사람 순으로 넣는다
-  function drawRound(players, pairs, rounds, courts, cared) {
+  // 한 라운드를 짠다. 적게 뛴 사람, 직전 라운드에 쉰 사람 순으로 넣는다
+  // 앞 라운드가 진행 중이면(live) 첫 경기는 지금 비어 있는 사람끼리 짜서 빈 코트에 바로 들어가게 한다
+  const WAIT = 5; // 네 사람이 서로 다른 코트에서 올수록 오래 기다리므로, 코트 하나가 늘 때마다 더하는 부담
+  function drawRound(players, pairs, rounds, courts, cared, { staff = { set: new Set(), max: Infinity }, musts = [], keep = [], live = [] } = {}) {
     const teams = ['blue', 'white'].map(t => players.filter(p => p.team === t));
-    const n = Math.min(courts, ...teams.map(t => Math.floor(t.length / 2)));
-    if (n < 1) return [];
-    const h = history(rounds), four = judge(pairs, h, cared), first = firsts(rounds);
+    const h = history(rounds), four = judge(pairs, h, cared, musts), first = firsts(rounds), crewOf = list => list.filter(p => staff.set.has(p.id)).length;
     const last = new Set((rounds.at(-1)?.matches || []).flatMap(m => [...m.blue, ...m.white]));
-    const order = p => first.has(p.id) ? -1 : (h.games[p.id] || 0) * 2 + (last.has(p.id) ? 1 : 0);
-    const courtCost = (B, W, i) => four(B[2 * i], B[2 * i + 1], W[2 * i], W[2 * i + 1]);
-    let best = null;
-    for (let t = 0; t < 120; t++) {
-      const [B, W] = teams.map(team => shuffle(shuffle(team).sort((x, y) => order(x) - order(y)).slice(0, 2 * n)));
-      const costs = Array.from({ length: n }, (_, i) => courtCost(B, W, i));
-      for (let better = true; better;) {
-        better = false;
-        for (const S of [B, W]) for (let i = 0; i < 2 * n; i++) for (let j = i + 1; j < 2 * n; j++) {
-          const p = i >> 1, q = j >> 1;
-          if (p === q) continue;
-          [S[i], S[j]] = [S[j], S[i]];
-          const x = courtCost(B, W, p), y = courtCost(B, W, q);
-          if (x + y < costs[p] + costs[q] - 1e-9) { costs[p] = x; costs[q] = y; better = true; }
-          else [S[i], S[j]] = [S[j], S[i]];
-        }
+    const forced = new Set(musts.map(two => two.map(id => players.find(p => p.id === id))).filter(([a, b]) => a && b && a.team === b.team).flat().map(p => p.id));
+    const order = p => forced.has(p.id) ? -2 : first.has(p.id) ? -1 : (h.games[p.id] || 0) * 2 + (last.has(p.id) ? 1 : 0);
+    const max = staff.max - staffIn(staff.set, keep), at = new Map(live.flatMap((m, i) => [...m.blue, ...m.white].map(id => [id, i])));
+    const room = staff.max - staffIn(staff.set, live);
+    // 팀마다 뛸 사람을 고른다. 운영진이 모두 뽑히면 많이 뛴 운영진부터 쉬는 사람과 바꾼다. 바꿀 사람이 없으면 null
+    // safe: 이번에 같은 편으로 묶을 두 사람은 빼지 않는다
+    const choose = (n, safe) => {
+      const lines = teams.map(team => shuffle(team).sort((x, y) => order(x) - order(y))), on = lines.map(l => l.slice(0, 2 * n)), off = lines.map(l => l.slice(2 * n));
+      while (crewOf(on.flat()) > max) {
+        const out = shuffle(on.flat()).filter(p => staff.set.has(p.id) && !(safe && forced.has(p.id))).sort((x, y) => order(y) - order(x)).find(p => off[p.team === 'blue' ? 0 : 1].some(q => !staff.set.has(q.id)));
+        if (!out) return null;
+        const t = out.team === 'blue' ? 0 : 1, sub = off[t].find(q => !staff.set.has(q.id));
+        on[t][on[t].indexOf(out)] = sub; off[t].splice(off[t].indexOf(sub), 1);
       }
-      const total = costs.reduce((a, b) => a + b, 0);
-      if (!best || total < best.total) best = { total, B: [...B], W: [...W] };
+      return on.map(shuffle);
+    };
+    const now = list => list.every(p => !at.has(p.id)) && crewOf(list) <= room; // 지금 바로 들어갈 수 있는 네 사람
+    const courtCost = (B, W, i) => { const list = [B[2 * i], B[2 * i + 1], W[2 * i], W[2 * i + 1]]; return four(...list) + WAIT * Math.max(0, new Set(list.map(p => at.get(p.id)).filter(x => x !== undefined)).size - 1); };
+    const head = (B, W) => now([B[0], B[1], W[0], W[1]]);
+    for (const safe of forced.size ? [true, false] : [false]) for (let n = Math.min(courts, ...teams.map(t => Math.floor(t.length / 2))); n > 0; n--) {
+      let best = null;
+      for (let t = 0; t < 120; t++) {
+        const squad = choose(n, safe);
+        if (!squad) break;
+        const [B, W] = squad;
+        if (live.length) for (const S of [B, W]) S.sort((x, y) => at.has(x.id) - at.has(y.id) || staff.set.has(x.id) - staff.set.has(y.id));
+        const lead = live.length > 0 && head(B, W);
+        const costs = Array.from({ length: n }, (_, i) => courtCost(B, W, i));
+        for (let better = true; better;) {
+          better = false;
+          for (const S of [B, W]) for (let i = 0; i < 2 * n; i++) for (let j = i + 1; j < 2 * n; j++) {
+            const p = i >> 1, q = j >> 1;
+            if (p === q) continue;
+            [S[i], S[j]] = [S[j], S[i]];
+            const x = courtCost(B, W, p), y = courtCost(B, W, q);
+            if (x + y < costs[p] + costs[q] - 1e-9 && (p || !lead || head(B, W))) { costs[p] = x; costs[q] = y; better = true; }
+            else [S[i], S[j]] = [S[j], S[i]];
+          }
+        }
+        const total = costs.reduce((a, b) => a + b, 0) + (live.length && !lead ? 1e5 : 0);
+        if (!best || total < best.total) best = { total, B: [...B], W: [...W] };
+      }
+      if (best) return Array.from({ length: n }, (_, i) => newMatch(best.B[2 * i], best.B[2 * i + 1], best.W[2 * i], best.W[2 * i + 1]));
     }
-    return Array.from({ length: n }, (_, i) => newMatch(best.B[2 * i], best.B[2 * i + 1], best.W[2 * i], best.W[2 * i + 1]));
+    return [];
   }
   const newMatch = (a, b, c, d) => ({
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), court: 0, seq: 0,
-    blue: [a.id, b.id], white: [c.id, d.id], score: [null, null], double: false
+    blue: [a.id, b.id], white: [c.id, d.id], score: [null, null], double: false, on: false
   });
 
   // 한 경기만 다시 짠다. players: 이 경기에 들어갈 수 있는 사람, avoid: 피할 직전 구성
-  function drawOne(players, pairs, rounds, cared, avoid = null) {
-    const h = history(rounds), four = judge(pairs, h, cared), first = firsts(rounds), g = p => h.games[p.id] || 0;
+  function drawOne(players, pairs, rounds, cared, avoid = null, { staff = { set: new Set(), max: Infinity }, musts = [], keep = [], live = [] } = {}) {
+    const h = history(rounds), four = judge(pairs, h, cared, musts), first = firsts(rounds), g = p => h.games[p.id] || 0;
     const [B, W] = ['blue', 'white'].map(t => {
       const team = players.filter(p => p.team === t), min = Math.min(...team.map(g)), list = [];
       const wait = p => first.has(p.id) ? -100 : 15 * (g(p) - min); // 많이 뛴 사람은 뒤로
       for (let i = 0; i < team.length; i++) for (let j = i + 1; j < team.length; j++)
-        list.push({ a: team[i], b: team[j], wait: wait(team[i]) + wait(team[j]) });
+        list.push({ a: team[i], b: team[j], wait: (musts.some(x => key(...x) === key(team[i].id, team[j].id)) ? -1000 : 0) + wait(team[i]) + wait(team[j]) });
       return list.sort((x, y) => x.wait - y.wait).slice(0, 80);
     });
     const old = avoid && key(...avoid.blue) + '/' + key(...avoid.white);
+    const max = staff.max - Math.max(staffIn(staff.set, keep), staffIn(staff.set, live)), crewOf = x => staff.set.has(x.a.id) + staff.set.has(x.b.id);
     let best = null;
     for (const x of B) for (const y of W) {
+      if (crewOf(x) + crewOf(y) > max) continue;
       if (old === key(x.a.id, x.b.id) + '/' + key(y.a.id, y.b.id)) continue;
       const cost = x.wait + y.wait + four(x.a, x.b, y.a, y.b) + Math.random() * 8;
       if (!best || cost < best.cost) best = { cost, x, y };
@@ -148,7 +196,7 @@ const Engine = (() => {
 
   /* ---------- 진행 상황 (화면, 현황판, 서버가 함께 쓴다) ---------- */
   const scored = m => m.score[0] !== null && m.score[1] !== null;
-  // 경기 상태: 대기(court 0) → 경기 중(court 있음) → 종료(점수 있음). seq는 코트에 들어간 순서
+  // 경기 상태: 순서 대기(court 0) → 경기 대기(코트 배정, on 거짓) → 경기 중(on 참) → 종료(점수 있음). seq는 코트에 들어간 순서
   const all = rounds => rounds.flatMap((r, i) => r.matches.map((m, k) => ({ r, m, no: i + 1, k: k + 1 })));
   const playing = rounds => all(rounds).filter(x => x.m.court && !scored(x.m)).sort((a, b) => a.m.court - b.m.court);
   const queue = rounds => all(rounds).filter(x => !x.m.court && !scored(x.m));
@@ -167,11 +215,13 @@ const Engine = (() => {
   // 대기 경기마다 아직 못 오는 사람을 붙인다. 경기 중이거나, 앞 순서의 대기 경기에 먼저 뛰어야 하는 사람이다
   function waiting(d) {
     const busy = new Map(playing(d.rounds).flatMap(x => [...x.m.blue, ...x.m.white].map(id => [id, x])));
+    const { set, max } = crew(d), room = max - staffIn(set, playing(d.rounds).map(x => x.m));
     return queue(d.rounds).map(x => {
       const ids = [...x.m.blue, ...x.m.white], blocked = ids.filter(id => busy.has(id)).map(id => ({ id, by: busy.get(id) }));
       const bad = ['blue', 'white'].some(t => x.m[t].some(id => misplaced(d, x.m, t, id)));
       for (const id of ids) if (!busy.has(id)) busy.set(id, x);
-      return { ...x, blocked, ok: !blocked.length && !bad };
+      const short = staffIn(set, [x.m]) > Math.max(room, 0); // 들어가면 운영진이 모두 코트에 서게 되는 경기
+      return { ...x, blocked, short, ok: !blocked.length && !bad && !short };
     });
   }
   const resting = d => { const on = new Set(playing(d.rounds).flatMap(x => [...x.m.blue, ...x.m.white])); return ready(d).filter(p => !on.has(p.id)); };
@@ -204,6 +254,14 @@ const Engine = (() => {
     };
     return [top('win', ['최다승', n => n + '승']), top('diff', ['최고 득실', n => '+' + n])].filter(Boolean);
   }
-  return { front, back, value, avg, key, pairPower, splitTeams, history, care, drawRound, drawOne, scored, playing, queue, onCourts, ready, misplaced, freeCourts, waiting, resting, totals, records, honors, firsts };
+  // 예전에 저장한 자료에 새 항목을 채운다. STAFF, TOGETHER: 이번 행사에서 정한 기본값 (회원 id)
+  const STAFF = ['p12', 'p3', 'p17', 'p19'], TOGETHER = [['p2', 'p3']];
+  function upgrade(d) {
+    const has = id => d.players.some(p => p.id === id), s = d.settings;
+    s.staff ??= STAFF.filter(has); s.together ??= TOGETHER.filter(two => two.every(has)); s.ended ??= false;
+    for (const r of d.rounds) for (const m of r.matches) m.on ??= false;
+    return d;
+  }
+  return { crew, crewShort, musts, plan, upgrade, front, back, value, avg, key, pairPower, splitTeams, history, care, drawRound, drawOne, scored, playing, queue, onCourts, ready, misplaced, freeCourts, waiting, resting, totals, records, honors, firsts };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

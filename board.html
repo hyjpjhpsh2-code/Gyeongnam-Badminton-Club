@@ -28,6 +28,7 @@ h1 { margin: 0; font-size: clamp(20px, 2.2vw, 42px); }
 .court .mid b { font-size: clamp(20px, 2vw, 40px); font-variant-numeric: tabular-nums; }
 .court .mid em { font-style: normal; font-weight: 700; color: #8a5a00; }
 .court.over { opacity: .7; }
+.court.call .mid { background: #ffe08a; }
 #next h2 { margin: 0 0 6px; font-size: 1.2em; }
 #nextList { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 6px 12px; }
 #nextList .court { border-radius: 8px; }
@@ -55,10 +56,10 @@ h1 { margin: 0; font-size: clamp(20px, 2.2vw, 42px); }
 <section id="next" hidden><h2 id="nextTitle"></h2><div id="nextList"></div></section>
 <section id="rest" hidden><b>휴식</b></section>
 <section id="rec" hidden><h2>개인 기록</h2><p id="honors"></p><ul id="recList"></ul></section>
-<script src="engine.js?v=4ad79810"></script>
+<script src="engine.js?v=90f52e6d"></script>
 <script src="fx.js?v=1a742087"></script>
-<script src="shared.js?v=8b2b48cd"></script>
-<script src="cloud.js?v=f9e171cd"></script>
+<script src="shared.js?v=2667aedb"></script>
+<script src="cloud.js?v=06b1b2b3"></script>
 <script>
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -68,7 +69,7 @@ function draw(d) {
   const near = [...new Set(d.next.map(m => m.no))].slice(0, 2); // 멀리 짜둔 라운드까지 보여주면 화면이 넘친다
   d = { ...d, next: d.next.filter(m => near.includes(m.no)) };
   $('event').textContent = d.event;
-  $('sub').textContent = d.courts.length || d.next.length ? `${d.target}점 내기` : '';
+  $('sub').textContent = d.courts.length || d.next.length ? `${d.target}점 내기${d.ended ? ', 행사 종료' : ''}` : '';
   d.sum.forEach((v, i) => { Fx.count($('s' + i), v); $('w' + i).textContent = d.win[i] + '승'; });
   const all = d.sum[0] + d.sum[1];
   $('tug').firstChild.style.width = (all ? d.sum[0] / all * 100 : 50) + '%';
@@ -83,7 +84,8 @@ function draw(d) {
     const over = m.score[0] !== null && m.score[1] !== null, { c, mid } = card(m, m.court + '코트', true, over ? ' over' : '');
     mid.append(el('b', '', over ? m.score.join(' : ') : 'vs'));
     if (m.double) mid.append(el('em', '', '점수 2배'));
-    if (over) mid.append(el('span', '', '종료'));
+    mid.append(el('span', '', over ? '종료' : m.on ? '경기 중' : '입장하세요'));
+    if (!over && !m.on) c.classList.add('call');
     return c;
   }));
   $('next').hidden = !d.next.length;

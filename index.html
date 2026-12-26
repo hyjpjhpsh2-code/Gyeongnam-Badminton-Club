@@ -139,11 +139,11 @@ dialog .hint { margin-bottom: 12px; }
 #badBox .btn { margin-top: 8px; }
 #roundBar { margin-top: 14px; }
 .court.over { background: var(--bg); }
-.court.go { border: 2px solid var(--main); }
+.court.go, .court.call { border: 2px solid var(--main); }
 .court.hold .who { font-weight: 400; }
 .court .state { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--line); color: var(--sub); font-size: 14px; }
 .court.live .state b { color: var(--ink); }
-.court.go .state { background: var(--main); color: var(--on-main); }
+.court.call .state { background: var(--main); color: var(--on-main); }
 .court.flash { outline: 4px solid var(--main); outline-offset: 1px; }
 .who.busy { color: var(--sub); }
 .who .free { display: inline-block; width: 10px; height: 10px; margin-left: 6px; border-radius: 50%; background: var(--main); }
@@ -155,6 +155,7 @@ dialog .hint { margin-bottom: 12px; }
 #strip .free { border: 2px dashed var(--main); }
 #strip .free.can { border-style: solid; background: var(--main); color: var(--on-main); }
 #strip .free.can span { color: inherit; }
+#strip .call { border: 2px solid var(--main); background: var(--hit); }
 #rounds { margin-top: 0; }
 #roundTabs { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; padding: 3px 3px 6px; margin: 0 -3px; scrollbar-width: none; }
 #roundTabs button { flex: 1 0 92px; min-height: 46px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); line-height: 1.25; }
@@ -163,7 +164,9 @@ dialog .hint { margin-bottom: 12px; }
 #roundTabs .can span { color: var(--main); font-weight: 700; }
 #slides { position: relative; display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
 #slides::-webkit-scrollbar { display: none; }
-.slide { flex: 1 0 100%; min-width: 0; scroll-snap-align: start; }
+#slides.grab { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+.slide { flex: 0 0 calc(100% - 18px); min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; } /* 옆 라운드가 살짝 보여 넘길 수 있음을 알린다 */
+.slide:only-child { flex-basis: 100%; }
 /* 한 라운드(5경기)가 휴대폰 한 화면에 들어오도록 카드를 낮게 만든다 */
 #slides .courts { gap: 5px; }
 #slides .court { gap: 0 4px; }
@@ -172,21 +175,34 @@ dialog .hint { margin-bottom: 12px; }
 #slides .side { flex-direction: row; align-items: stretch; gap: 2px; padding: 2px; }
 .pair { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
 .pair .who { min-height: 32px; padding: 3px 1px; font-size: 15px; line-height: 1.2; white-space: nowrap; }
-#slides .victory { width: 40px; min-height: 0; margin: 4px 0; padding: 0; font-size: 13px; }
-#slides .score { width: 42px; height: 46px; }
+#slides .mid { min-width: 72px; }
+#slides .mid .btn { width: 72px; min-height: 54px; padding: 2px; line-height: 1.2; white-space: pre-line; touch-action: manipulation; }
+#slides .mid .stop { border: 2px solid var(--warn); color: var(--warn); font-weight: 700; }
+.result { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lost { opacity: .6; }
 #slides .who .at { margin-left: 4px; padding: 0 4px; font-size: 12px; }
-#slides .put { min-height: 48px; padding: 4px 8px; line-height: 1.2; white-space: pre-line; }
 #roundNav { display: flex; gap: 6px; align-items: flex-start; }
 #addRound { flex: none; width: 52px; min-height: 46px; margin-top: 3px; border: 2px dashed var(--main); border-radius: 10px; background: var(--panel); color: var(--main); font-size: 24px; font-weight: 700; line-height: 1; touch-action: manipulation; }
-#entry { position: fixed; z-index: 6; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%, 640px); max-height: 42vh; overflow: auto; padding: 10px 12px 12px; border: 2px solid var(--main); border-bottom: 0; border-radius: 16px 16px 0 0; background: var(--panel); box-shadow: 0 -6px 20px #0004; }
-#entry .head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-#entry .head strong { flex: 1; font-size: 17px; }
-#entry .seg { margin-bottom: 8px; }
-#entry p { margin: 0 0 6px; }
-#entry .go { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; width: 100%; min-height: 58px; margin-bottom: 6px; padding: 8px 12px; border: 1px solid var(--main); border-radius: 10px; background: var(--hit); text-align: left; }
-#entry .go small { color: var(--sub); }
-#entry .go b { grid-column: 2; grid-row: 1 / 3; padding: 8px 14px; border-radius: 8px; background: var(--main); color: var(--on-main); }
-#entry > .btn { width: 100%; margin-bottom: 8px; }
+#roundStep { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+#roundStep .btn { min-width: 92px; }
+#endBox { margin-bottom: 12px; border: 2px solid var(--main); }
+#endBox h2, #endBox p { margin: 0 0 6px; }
+#game { width: min(440px, calc(100vw - 20px)); max-height: calc(100dvh - 24px); margin-top: max(12px, 4dvh); padding: 16px; overflow: auto; }
+#game h2 { margin: 0 0 4px; }
+#game h3 { margin: 12px 0 6px; font-size: 20px; }
+#game p { margin: 0 0 8px; }
+#game .final { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#game .big { width: 100%; min-height: 56px; font-size: 18px; white-space: normal; }
+#game .pickGame { width: 100%; min-height: 52px; margin-top: 6px; white-space: normal; text-align: left; }
+#game summary { padding: 12px 0; cursor: pointer; }
+.duel { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.half { display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; text-align: center; }
+.half.blue { border-top: 6px solid var(--blue); }
+.half.white { border-top: 6px solid var(--white); }
+.half b { font-size: 14px; color: var(--sub); }
+.half span { font-size: 22px; font-weight: 700; line-height: 1.3; }
+.half .score { width: 100%; height: 60px; margin-top: 6px; font-size: 30px; }
+.half .btn { padding: 4px; margin-top: 6px; }
 #records { margin-top: 20px; }
 #records summary { cursor: pointer; padding: 10px 0; border-top: 1px solid var(--line); font-weight: 700; }
 #records table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -247,9 +263,6 @@ button.who:hover { background: var(--hit); }
 #gone .btn span { text-decoration: line-through; color: var(--sub); margin-right: 8px; }
 #restHint { margin: 6px 0 12px; }
 .rest .who em { margin-left: 6px; font-style: normal; font-size: 13px; color: var(--main); }
-.victory { min-height: 40px; margin: 4px 4px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 14px; touch-action: manipulation; }
-.victory:hover { border-color: var(--main); }
-.victory[aria-pressed="true"] { border-color: var(--main); background: var(--main); color: var(--on-main); font-weight: 700; }
 .badge { display: inline-block; min-width: 22px; margin-left: 6px; padding: 0 6px; border-radius: 11px; background: var(--main); color: var(--on-main); font-size: 13px; line-height: 22px; text-align: center; }
 #pickBar { position: sticky; bottom: 8px; z-index: 5; display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border: 2px solid var(--main); border-radius: 12px; background: var(--panel); box-shadow: 0 4px 14px #0003; }
 #pickBar strong { flex: 1; min-width: 0; line-height: 1.3; }
@@ -293,8 +306,7 @@ button.who:hover { background: var(--hit); }
   .team .name { padding-right: 6px; }
   .court { column-gap: 2px; }
   .pair .who { font-size: 14px; }
-  #slides .victory { width: 32px; }
-  #slides .score { width: 36px; font-size: 18px; }
+  #slides .mid, #slides .mid .btn { width: 60px; min-width: 60px; }
 }
 #cloudSheet { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 20px; background: var(--bg); overflow: auto; }
 #cloudSheet > div { width: min(100%, 360px); display: grid; gap: 14px; }
@@ -302,7 +314,7 @@ button.who:hover { background: var(--hit); }
 #cloudSheet label { display: grid; gap: 6px; font-weight: 700; }
 #cloudSheet a.btn { justify-content: center; }
 #cloudMenu { margin-top: 28px; }
-.guest :is(#counts, #viewRoster, #setup, #late, #power, .swap, .grip, #balance, #careInfo, #uneven, #draw, #badBox, #addRound, .tool, .foot, #undoMatch, #allTwice, #again, #dropRound, #restHint, #gone, #finale, #records .setting) { display: none !important; }
+.guest :is(#counts, #viewRoster, #setup, #late, #power, .swap, .grip, #balance, #careInfo, #uneven, #draw, #badBox, #addRound, .tool, .foot, #undoMatch, #allTwice, #again, #dropRound, #restHint, #gone, #end, #duoWarn, #finale, #records .setting) { display: none !important; }
 .guest .who { pointer-events: none; }
 #cloudTop .btn { min-height: 40px; padding-block: 4px; }
 .guest #status:not(.bad) { display: none; }
@@ -364,9 +376,11 @@ button.who:hover { background: var(--hit); }
     <details class="panel" id="setup">
       <summary>경기 설정, 팀 나누기</summary>
       <div>
-        <div class="setting"><label for="target">몇 점 내기</label><input class="field num" id="target" type="number" min="5" max="50" inputmode="numeric"><div id="presets" class="seg"></div></div>
+        <div class="setting"><label>몇 점 내기</label><div id="presets" class="seg"></div></div>
         <div class="setting"><label for="courts">사용할 코트</label><input class="field num" id="courts" type="number" min="1" max="12" inputmode="numeric"><span class="hint">면</span></div>
         <div class="setting"><label for="easy">왕초보 기준</label><select class="field" id="easy"></select><span class="hint">왕초보와 같은 경기에 들어가는 횟수를 최소로 줄이고 고르게 나눕니다. 다음에 뽑는 대진부터 적용됩니다.</span></div>
+        <div class="setting"><label for="staffAdd">운영진</label><div id="staffList" class="seg"></div><select class="field" id="staffAdd"></select><span class="hint">참석한 운영진 중 한 명 이상은 늘 쉬면서 진행을 맡습니다.</span></div>
+        <div class="setting"><label for="duoA">같은 편</label><div id="duoList" class="seg"></div><select class="field" id="duoA" aria-label="같은 편 첫 번째 사람"></select><select class="field" id="duoB" aria-label="같은 편 두 번째 사람"></select><span class="hint">같은 팀으로 나누고, 처음 뽑는 대진에서 한 편으로 묶어 한 번 이상 함께 뜁니다.</span></div>
         <div class="setting"><label class="check"><input type="checkbox" id="fx">추첨, 팀 배정 연출 보기</label></div>
         <button class="btn main" type="button" id="split">청백 팀 나누기</button>
         <button class="btn warn" type="button" id="reset" hidden>팀, 대진 초기화</button>
@@ -386,11 +400,13 @@ button.who:hover { background: var(--hit); }
       <p class="hint" id="balance"></p>
       <p class="hint" id="careInfo"></p>
       <p class="alert" id="uneven"></p>
+      <p class="alert" id="duoWarn"></p>
     </div>
     <div id="roundBox" hidden>
       <div class="bar"><h2>점수</h2><a class="btn" href="board.html" target="_blank" rel="noopener">현황판 열기</a></div>
       <div id="total"><div class="blue"><span>청팀</span><b id="sum-blue">0</b><small id="win-blue"></small></div><div class="white"><span>백팀</span><b id="sum-white">0</b><small id="win-white"></small></div></div>
       <div id="tug" aria-hidden="true"><i></i></div>
+      <section class="panel" id="endBox" hidden><h2 id="endTitle"></h2><p id="endText"></p><button class="btn warn" type="button" id="dropIdle"></button></section>
       <div id="strip" role="group" aria-label="코트 현황"></div>
       <button class="btn main" type="button" id="draw"></button>
       <div id="badBox" hidden>
@@ -400,6 +416,7 @@ button.who:hover { background: var(--hit); }
       <div id="rounds" hidden>
         <div id="roundNav"><div id="roundTabs" role="group" aria-label="라운드 선택"></div><button type="button" id="addRound">＋</button></div>
         <div id="slides"></div>
+        <div id="roundStep"><button class="btn" type="button" id="stepPrev" aria-label="이전 라운드">◀ 이전</button><strong id="stepText"></strong><button class="btn" type="button" id="stepNext" aria-label="다음 라운드">다음 ▶</button></div>
       </div>
       <button class="btn" type="button" id="undoMatch" hidden></button>
       <div id="roundBar" hidden>
@@ -419,14 +436,13 @@ button.who:hover { background: var(--hit); }
       </section>
       <details id="records" hidden>
         <summary>개인 기록</summary>
-        <div class="setting"><label class="check"><input type="checkbox" id="recordsPublic">현황판과 결과 발표에 공개</label></div>
+        <div class="setting"><label class="check"><input type="checkbox" id="recordsPublic">종료 전에도 회원에게 공개</label></div>
         <p id="honors"></p>
         <table><thead><tr><th scope="col">이름</th><th scope="col">경기</th><th scope="col">승</th><th scope="col">패</th><th scope="col">득실</th></tr></thead><tbody id="recordRows"></tbody></table>
       </details>
-      <div class="acts"><button class="btn grow" type="button" id="finale"></button></div>
+      <div class="acts"><button class="btn warn grow" type="button" id="end"></button><button class="btn grow" type="button" id="finale"></button></div>
     </div>
     <p id="guestNote">아직 팀을 나누기 전입니다.</p>
-    <section id="entry" aria-label="빈 코트 투입" hidden></section>
     <div id="pickBar" hidden>
       <strong id="pickText" role="status"></strong>
       <button class="btn warn" type="button" id="pickOut"></button>
@@ -453,6 +469,8 @@ button.who:hover { background: var(--hit); }
     </div>
   </form>
 </dialog>
+
+<dialog id="game" aria-label="경기 진행"><div id="gameBody"></div></dialog>
 
 <dialog id="man" aria-labelledby="manTitle">
   <h2 id="manTitle"></h2>
@@ -495,10 +513,10 @@ button.who:hover { background: var(--hit); }
   <button class="btn main" type="button" id="guideClose">닫기</button>
 </dialog>
 
-<script src="engine.js?v=4ad79810"></script>
+<script src="engine.js?v=90f52e6d"></script>
 <script src="fx.js?v=1a742087"></script>
-<script src="shared.js?v=8b2b48cd"></script>
-<script src="cloud.js?v=f9e171cd" data-role="main"></script>
+<script src="shared.js?v=2667aedb"></script>
+<script src="cloud.js?v=06b1b2b3" data-role="main"></script>
 <script>
 const $ = id => document.getElementById(id);
 const gradeOf = l => data.levels[l - 1]?.name || '';
@@ -519,7 +537,7 @@ function fill(sel, items) {
   sel.replaceChildren(...items.map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
   if (items.some(i => i[0] === old)) sel.value = old;
 }
-const busy = () => Fx.open || dirty || saving || drag || sweep || $('lvl').open || $('man').open || $('edit').open || $('adj').open || $('guide').open || document.activeElement?.matches('.score');
+const busy = () => Fx.open || dirty || saving || drag || sweep || $('lvl').open || $('man').open || $('edit').open || $('adj').open || $('guide').open;
 const signed = n => (n > 0 ? '+' : '−') + Math.abs(n);
 
 let statusTimer;
@@ -543,7 +561,7 @@ async function load() {
     const r = await api('GET');
     if (r.code !== 200) throw new Error(r.json.error);
     if (busy()) return;
-    if (!data) { loadUndos(r.json.rev); mundos = []; $('teams').inert = Cloud.guest; } else if (Cloud.changed(data, r.json)) undos = [], mundos = []; // 되돌리기로 회원이 넣은 점수가 지워지지 않게 한다
+    if (!data) { loadUndos(r.json.rev); mundos = []; $('teams').inert = Cloud.guest; } else if (Cloud.changed(data, r.json)) undos = [], mundos = [];
     data = r.json; base = snap(); mbase = msnap(); render(); status('저장됨');
   } catch (e) { status('명단을 불러오지 못했습니다. 서버를 확인하세요.', true); }
 }
@@ -690,6 +708,8 @@ function undo() {
   if (stuck.length) return status(`${stuck.map(p => p.name).join(', ')} 님은 추가된 뒤 이미 대진에 들어가 되돌릴 수 없습니다. 못 오게 됐다면 불참으로 바꿔주세요.`, true);
   undos.pop();
   data.levels = old.levels; data.pairs = old.pairs;
+  const gone = data.players.filter(p => !keep.has(p.id)).map(p => p.id);
+  data.settings.staff = data.settings.staff.filter(id => !gone.includes(id)); data.settings.together = data.settings.together.filter(two => !two.some(id => gone.includes(id)));
   data.players = old.players.map(p => ({ ...p, team: byId(p.id)?.team ?? null, out: byId(p.id)?.out ?? false }));
   base = snap(); change();
 }
@@ -919,6 +939,7 @@ $('edDelete').onclick = () => {
   if (!confirm(`${editing.name} 님을 명단에서 완전히 삭제할까요?\n당일 불참이면 삭제 대신 불참으로 바꾸면 됩니다.`)) return;
   data.players = data.players.filter(p => p !== editing);
   data.pairs = data.pairs.filter(x => x.a !== editing.id && x.b !== editing.id);
+  data.settings.staff = data.settings.staff.filter(id => id !== editing.id); data.settings.together = data.settings.together.filter(two => !two.includes(editing.id));
   $('edit').close(); change();
 };
 document.addEventListener('click', e => {
@@ -981,6 +1002,6 @@ function endDrag(e, drop) {
 window.addEventListener('pointerup', e => endDrag(e, true));
 window.addEventListener('pointercancel', e => endDrag(e, false));
 </script>
-<script src="match.js?v=dcc02ae0"></script>
+<script src="match.js?v=10bffd5c"></script>
 </body>
 </html>
