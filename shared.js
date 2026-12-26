@@ -75,11 +75,12 @@ function boardView(d) {
   };
 }
 
-// 누구나 읽는 자료. 레벨, 전후위 조정, 궁합, 왕초보 기준, 불참자와 제외 표시를 뺀다
+// 누구나 읽는 자료. 레벨, 전후위 조정, 궁합, 왕초보 기준, 불참자와 제외 표시를 뺀다. names: 참석자 이름(가나다순)
 function openView(d) {
   const used = new Set(d.rounds.flatMap(r => r.matches.flatMap(m => [...m.blue, ...m.white]))), on = p => p.present && !p.out;
   return {
     event: d.event, settings: d.settings, levels: [{ name: '', meaning: '', easy: false }], pairs: [],
+    names: d.players.filter(p => p.present).map(p => p.name).sort((a, b) => a.localeCompare(b, 'ko')),
     players: d.players.filter(p => used.has(p.id) || (on(p) && p.team && p.level)).map(p => ({ id: p.id, name: p.name, level: 1, front: 0, back: 0, team: p.team, present: on(p), out: false, extra: false })),
     rounds: d.rounds.map(r => ({ target: r.target, pulled: r.pulled.filter(id => used.has(id)), matches: r.matches.map(m => ({ ...m, score: [null, null] })) }))
   };

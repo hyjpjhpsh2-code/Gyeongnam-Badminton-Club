@@ -65,9 +65,9 @@ const Cloud = (() => {
   }
   // 저장된 명단이 없을 때 한 번만 나온다. 비밀번호를 정하고 명단 파일을 올린다
   function setup() {
-    const pw = make('input', { type: 'password', className: 'field', autocomplete: 'new-password', minLength: 8, required: true }), pw2 = make('input', { type: 'password', className: 'field', autocomplete: 'new-password', required: true });
+    const pw = make('input', { type: 'password', className: 'field', autocomplete: 'new-password', minLength: 4, required: true }), pw2 = make('input', { type: 'password', className: 'field', autocomplete: 'new-password', required: true });
     const file = make('input', { type: 'file', accept: '.json,application/json', className: 'field', required: true }), go = make('button', { className: 'btn main', textContent: '시작하기' }), msg = alertLine();
-    const form = make('form', {}, make('label', {}, '비밀번호 (8자 이상)', pw), make('label', {}, '비밀번호 한 번 더', pw2), make('label', {}, '명단 파일 (event-app/data/roster.json)', file), go, msg);
+    const form = make('form', {}, make('label', {}, '비밀번호 (4자 이상)', pw), make('label', {}, '비밀번호 한 번 더', pw2), make('label', {}, '명단 파일 (event-app/data/roster.json)', file), go, msg);
     sheet('처음 설정', form);
     form.onsubmit = async e => {
       e.preventDefault();
@@ -84,6 +84,27 @@ const Cloud = (() => {
         enter(k);
       } catch (x) { msg.textContent = '저장하지 못했습니다. ' + x.message; go.disabled = false; }
     };
+  }
+
+  // 새 열쇠 자리에 전체 자료를 옮기고 열쇠를 바꾼다. 다른 기기는 새 비밀번호로 다시 로그인해야 한다
+  function changePassword() {
+    const pw = make('input', { type: 'password', className: 'field', autocomplete: 'new-password', minLength: 4, required: true }), pw2 = make('input', { type: 'password', className: 'field', autocomplete: 'new-password', required: true });
+    const go = make('button', { className: 'btn main', textContent: '바꾸기' }), off = make('button', { type: 'button', className: 'btn', textContent: '닫기' }), msg = alertLine();
+    const form = make('form', {}, make('label', {}, '새 비밀번호 (4자 이상)', pw), make('label', {}, '새 비밀번호 한 번 더', pw2), go, off, msg), box = sheet('비밀번호 변경', form);
+    off.onclick = () => box.remove();
+    form.onsubmit = async e => {
+      e.preventDefault();
+      if (pw.value !== pw2.value) return msg.textContent = '두 비밀번호가 다릅니다.';
+      go.disabled = true; msg.textContent = '저장 중';
+      try {
+        const k = await keyOf(pw.value);
+        if (k === key) throw new Error('지금 쓰는 비밀번호와 같습니다.');
+        const { rev: was, ...d } = current(), rev = was + 1, mine = { rev, json: JSON.stringify(d) };
+        await D.update(D.ref(db, ROOT), { secret: k, ['private/' + k]: mine, ['private/' + key]: mine, open: { rev, json: JSON.stringify(Shared.openView(d)) } });
+        enter(k);
+      } catch (x) { msg.textContent = '바꾸지 못했습니다. ' + (/permission/i.test(x.code || x.message) ? '새로고침한 뒤 다시 해보세요.' : x.message); go.disabled = false; }
+    };
+    pw.focus();
   }
 
   /* ---------- 읽기, 저장 ---------- */
@@ -117,7 +138,7 @@ const Cloud = (() => {
       seen = now;
       return { code: 200, json: { ...saved, rev } };
     } catch {
-      const was = parse(await D.get(path('private/' + key)));
+      const was = await D.get(path('private/' + key)).then(parse, () => null);
       if (was && was.rev !== body.rev) { all = was; return { code: 409, json: give() }; }
       throw new Error('새로고침한 뒤 다시 로그인하세요.');
     }
@@ -153,7 +174,15 @@ const Cloud = (() => {
     document.querySelector('main').append(make('div', { className: 'acts', id: 'cloudMenu' }, b('백업 내려받기', () => {
       const a = make('a', { href: URL.createObjectURL(new Blob([JSON.stringify(current(), null, 2) + '\n'], { type: 'application/json' })), download: 'roster.json' });
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    })));
+    }), b('비밀번호 변경', changePassword)));
   }
-  return { api, board, watch, changed, guest };
+  // 회원용 참석 명단. 팀에 아직 들어가지 않은 사람까지 가나다순으로 보여준다
+  function people(d) {
+    if (!guest) return;
+    const list = d.names || d.players.filter(p => p.present).map(p => p.name).sort((a, b) => a.localeCompare(b, 'ko')); // names가 없는 예전 자료 대비
+    document.querySelector('.tabs a[href="#roster"]').textContent = `참석 명단 ${list.length}명`;
+    document.getElementById('peopleTitle').textContent = `참석 ${list.length}명`;
+    document.getElementById('peopleList').replaceChildren(...list.map(n => make('li', { textContent: n })));
+  }
+  return { api, board, watch, changed, people, guest };
 })();

@@ -221,6 +221,7 @@ function pick(id, x) {
 
 /* ---------- 화면 ---------- */
 function renderMatch() {
+  Cloud.people(data);
   const s = data.settings;
   if (document.activeElement !== $('target')) $('target').value = s.target;
   if (document.activeElement !== $('courts')) $('courts').value = s.courts;
@@ -735,8 +736,9 @@ $('copyText').onclick = copyText;
 $('copyImage').onclick = copyImage;
 
 function showView() {
-  const match = Cloud.guest || location.hash === '#match';
-  $('viewRoster').hidden = match; $('viewMatch').hidden = !match;
+  const match = Cloud.guest ? location.hash !== '#roster' : location.hash === '#match';
+  $('viewPeople').hidden = !Cloud.guest || match;
+  $('viewRoster').hidden = Cloud.guest || match; $('viewMatch').hidden = !match;
   for (const a of document.querySelectorAll('.tabs a')) a.toggleAttribute('aria-current', (a.hash === '#match') === match);
 }
 window.addEventListener('hashchange', () => { showView(); scrollTo(0, 0); });

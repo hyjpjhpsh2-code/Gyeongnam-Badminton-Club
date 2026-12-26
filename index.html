@@ -302,13 +302,15 @@ button.who:hover { background: var(--hit); }
 #cloudSheet label { display: grid; gap: 6px; font-weight: 700; }
 #cloudSheet a.btn { justify-content: center; }
 #cloudMenu { margin-top: 28px; }
-.guest :is(#counts, .tabs, #viewRoster, #setup, #late, #power, .swap, .grip, #balance, #careInfo, #uneven, #draw, #badBox, #addRound, .tool, .foot, #undoMatch, #allTwice, #again, #dropRound, #restHint, #gone, #finale, #records .setting) { display: none !important; }
+.guest :is(#counts, #viewRoster, #setup, #late, #power, .swap, .grip, #balance, #careInfo, #uneven, #draw, #badBox, #addRound, .tool, .foot, #undoMatch, #allTwice, #again, #dropRound, #restHint, #gone, #finale, #records .setting) { display: none !important; }
 .guest .who { pointer-events: none; }
 #cloudTop .btn { min-height: 40px; padding-block: 4px; }
 .guest #status:not(.bad) { display: none; }
 .guest .top { align-items: center; }
 .guest #viewMatch:not([hidden]) { display: flex; flex-direction: column; }
 .guest #teamBox { order: 1; margin-top: 20px; } /* 회원에게는 대진을 먼저, 팀 명단은 아래에 */
+#peopleList { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+#peopleList li { padding: 10px 6px; text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 #guestNote { display: none; }
 .guest #teamBox[hidden] ~ #guestNote { display: block; padding: 40px 0; text-align: center; }
 </style>
@@ -355,6 +357,8 @@ button.who:hover { background: var(--hit); }
   </form>
   <ul id="pairs"></ul>
   </div>
+
+  <section id="viewPeople" aria-labelledby="peopleTitle" hidden><h2 id="peopleTitle"></h2><ul id="peopleList"></ul></section>
 
   <div id="viewMatch" hidden>
     <details class="panel" id="setup">
@@ -490,10 +494,10 @@ button.who:hover { background: var(--hit); }
   <button class="btn main" type="button" id="guideClose">닫기</button>
 </dialog>
 
-<script src="engine.js"></script>
-<script src="fx.js"></script>
-<script src="shared.js"></script>
-<script src="cloud.js" data-role="main"></script>
+<script src="engine.js?v=4ad79810"></script>
+<script src="fx.js?v=1a742087"></script>
+<script src="shared.js?v=8b2b48cd"></script>
+<script src="cloud.js?v=f9e171cd" data-role="main"></script>
 <script>
 const $ = id => document.getElementById(id);
 const gradeOf = l => data.levels[l - 1]?.name || '';
@@ -976,6 +980,6 @@ function endDrag(e, drop) {
 window.addEventListener('pointerup', e => endDrag(e, true));
 window.addEventListener('pointercancel', e => endDrag(e, false));
 </script>
-<script src="match.js"></script>
+<script src="match.js?v=ad65ef14"></script>
 </body>
 </html>
