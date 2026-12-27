@@ -157,7 +157,7 @@ dialog .hint { margin-bottom: 12px; }
 #strip .free.can span { color: inherit; }
 #strip .call { border: 2px solid var(--main); background: var(--hit); }
 #rounds { margin-top: 0; }
-/* 진행카드는 한 줄 전체, 라운드는 그 아래 줄에서 옆으로 넘긴다 */
+/* 진행카드는 한 줄 전체, 라운드 버튼은 그 아래에 놓는다. 누른 것만 보여준다 */
 #roundNav { display: grid; gap: 6px; margin-bottom: 4px; }
 #roundNav button { min-height: 46px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); line-height: 1.25; }
 #roundNav span { display: block; font-size: 13px; color: var(--sub); white-space: nowrap; }
@@ -165,22 +165,16 @@ dialog .hint { margin-bottom: 12px; }
 #roundNav #liveTab { border: 2px solid var(--main); }
 #liveTab[aria-pressed="true"] { background: var(--main); color: var(--on-main); }
 #liveTab[aria-pressed="true"] span { color: inherit; }
-#roundTabs { position: relative; display: flex; gap: 6px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 6px; scrollbar-width: none; }
-#roundTabs button { flex: 1 0 96px; border-top: 5px solid var(--rc); }
+#roundTabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; padding-bottom: 6px; }
+#roundTabs button { border-top: 5px solid var(--rc); }
 #roundTabs .can span { color: var(--main); font-weight: 700; }
 #roundTabs [aria-pressed="true"], #roundTabs [aria-pressed="true"] span { border-color: var(--rc); background: var(--rc); color: #fff; font-weight: 700; }
-@media (hover: hover) { #roundTabs { scrollbar-width: thin; } }
 /* 라운드 색. 청백 팀 색, 버튼 초록, 경고 빨강과 겹치지 않는 여섯 가지를 돌려 쓴다 */
 [data-r="0"] { --rc: #6d3fb0; } [data-r="1"] { --rc: #b3500a; } [data-r="2"] { --rc: #0b7285; }
 [data-r="3"] { --rc: #b01e72; } [data-r="4"] { --rc: #5f6b0c; } [data-r="5"] { --rc: #7a4a2b; }
 #slides .state { border-bottom: 3px solid var(--rc); }
 #slides .rno { padding: 1px 9px; border-radius: 6px; background: var(--rc); color: #fff; font-size: 15px; }
 #slides .court.call .rno { box-shadow: 0 0 0 2px var(--panel); }
-#slides { position: relative; display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
-#slides::-webkit-scrollbar { display: none; }
-#slides.grab { cursor: grabbing; scroll-snap-type: none; user-select: none; }
-.slide { flex: 0 0 calc(100% - 18px); min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; } /* 옆 라운드가 살짝 보여 넘길 수 있음을 알린다 */
-.slide:only-child { flex-basis: 100%; }
 /* 한 라운드(5경기)가 휴대폰 한 화면에 들어오도록 카드를 낮게 만든다 */
 #slides .courts { gap: 5px; }
 #slides .court { gap: 0 4px; }
@@ -196,14 +190,18 @@ dialog .hint { margin-bottom: 12px; }
 .lost { opacity: .6; }
 #slides .who .at { margin-left: 4px; padding: 0 4px; font-size: 12px; }
 #slides .courts .hint { padding: 24px 0; text-align: center; }
-#roundStep { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
-#roundStep .btn { min-width: 92px; }
 #endBox { margin-bottom: 12px; border: 2px solid var(--main); }
 #mvp, #honors { white-space: pre-line; font-weight: 700; font-size: 15px; line-height: 1.7; letter-spacing: -.02em; word-break: keep-all; }
 #mvp:empty { display: none; }
 #copyTeams { margin-top: 10px; }
 #teamsText { margin: 6px 0 0; }
 #teamsText:empty { display: none; }
+#shot { width: min(560px, calc(100vw - 20px)); max-width: none; max-height: calc(100dvh - 20px); padding: 14px; border: 0; border-radius: 14px; background: var(--panel); color: var(--ink); overflow: auto; }
+#shot::backdrop { background: #000a; }
+#shot h2 { margin: 0 0 10px; }
+#shot .btn { flex: 1 1 auto; }
+#shot .hint { margin: 10px 0; }
+#shotImg { display: block; width: 100%; border-radius: 8px; -webkit-touch-callout: default; user-select: auto; }
 #shots { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 #shots h3 { margin: 0 0 8px; font-size: 17px; }
 #shots .hint { margin: 8px 0 0; }
@@ -441,7 +439,7 @@ body:not(.basic) #plain { display: none; }
       </section>
       <div class="bar"><h2>팀</h2><button class="btn mo" type="button" id="power">전력 보기</button></div>
       <div id="teams"></div>
-      <button class="btn" type="button" id="copyTeams">팀 명단 이미지로 복사</button>
+      <button class="btn" type="button" id="copyTeams">팀 명단 이미지</button>
       <p class="hint" id="teamsText" role="status"></p>
       <p class="hint mo" id="balance"></p>
       <p class="hint mo" id="careInfo"></p>
@@ -452,7 +450,7 @@ body:not(.basic) #plain { display: none; }
       <div class="bar"><h2>점수</h2><a class="btn" href="board.html" target="_blank" rel="noopener">현황판 열기</a></div>
       <div id="total"><div class="blue"><span>청팀</span><b id="sum-blue">0</b><small id="win-blue"></small></div><div class="white"><span>백팀</span><b id="sum-white">0</b><small id="win-white"></small></div></div>
       <div id="tug" aria-hidden="true"><i></i></div>
-      <section class="panel" id="endBox" hidden><h2 id="endTitle"></h2><p id="endText"></p><p id="mvp"></p><div class="acts"><button class="btn warn" type="button" id="dropIdle"></button><button class="btn main" type="button" id="end">행사 종료</button><button class="btn" type="button" id="resume"></button></div><div id="shots" hidden><h3>결과를 이미지로 복사</h3><div class="acts" id="shotList"></div><p class="hint" id="shotText" role="status">누르면 복사됩니다. 카톡 대화창에 붙여넣으세요.</p></div></section>
+      <section class="panel" id="endBox" hidden><h2 id="endTitle"></h2><p id="endText"></p><p id="mvp"></p><div class="acts"><button class="btn warn" type="button" id="dropIdle"></button><button class="btn main" type="button" id="end">행사 종료</button><button class="btn" type="button" id="resume"></button></div><div id="shots" hidden><h3>결과 이미지</h3><div class="acts" id="shotList"></div><p class="hint" id="shotText" role="status"></p></div></section>
       <div id="strip" role="group" aria-label="코트 현황"></div>
       <button class="btn main" type="button" id="draw"></button>
       <div id="badBox" hidden>
@@ -462,14 +460,13 @@ body:not(.basic) #plain { display: none; }
       <div id="rounds" hidden>
         <div id="roundNav"><button type="button" id="liveTab"></button><div id="roundTabs" role="group" aria-label="라운드별 대진과 결과"></div></div>
         <div id="slides"></div>
-        <div id="roundStep"><button class="btn" type="button" id="stepPrev" aria-label="이전 라운드">◀ 이전</button><strong id="stepText"></strong><button class="btn" type="button" id="stepNext" aria-label="다음 라운드">다음 ▶</button></div>
       </div>
       <button class="btn" type="button" id="undoMatch" hidden></button>
       <div id="roundBar" hidden>
         <button class="btn" type="button" id="addRound"></button>
         <strong id="roundTitle"></strong>
         <div class="acts">
-          <button class="btn" type="button" id="copyImage">이미지로 복사</button>
+          <button class="btn" type="button" id="copyImage">이미지</button>
           <button class="btn" type="button" id="copyText">글로 복사</button>
           <button class="btn" type="button" id="allTwice"></button>
           <button class="btn" type="button" id="again"></button>
@@ -497,6 +494,12 @@ body:not(.basic) #plain { display: none; }
     </div>
   </div>
 </main>
+<dialog id="shot" aria-labelledby="shotName">
+  <h2 id="shotName"></h2>
+  <div class="acts" id="shotActs"></div>
+  <p class="hint" id="shotHint" role="status"></p>
+  <img id="shotImg" alt="">
+</dialog>
 <div id="toast" role="status"></div>
 
 <dialog id="edit" aria-labelledby="editTitle">
@@ -1076,6 +1079,6 @@ function endDrag(e, drop) {
 window.addEventListener('pointerup', e => endDrag(e, true));
 window.addEventListener('pointercancel', e => endDrag(e, false));
 </script>
-<script src="match.js?v=0f0d17eb"></script>
+<script src="match.js?v=d8313ad5"></script>
 </body>
 </html>

@@ -293,7 +293,7 @@ function renderMatch() {
   $('careInfo').textContent = easy.size && data.rounds.length ? '왕초보와 함께 뛴 횟수  ' + [...groups].sort((a, b) => b[0] - a[0]).map(([n, l]) => `${n}회 ${l.length}명${n ? ` (${l.join(', ')})` : ''}`).join('  /  ') : '';
   $('uneven').textContent = Math.abs(b.length - w.length) >= 2 ? '두 팀 인원이 2명 이상 차이 납니다. ⇄로 옮기면 더 고르게 뛸 수 있습니다.' : '';
   $('power').textContent = showPower ? '전력 숨기기' : '전력 보기';
-  renderRounds(); renderScore(); renderNow(); settle(); syncGame();
+  renderRounds(); renderScore(); renderNow(); syncGame();
 }
 const pickNames = () => data.players.filter(p => p.present).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 const fixText = ([a, b, c, d]) => `${nameOf(a)}, ${nameOf(b)} vs ${nameOf(c)}, ${nameOf(d)}`;
@@ -477,7 +477,7 @@ function redrawRound() {
   if (old.some(m => m.court)) putReady(); // 코트를 받았던 경기였으면 빈 코트에 다시 배정한다
   change(`${data.rounds.length}라운드 다시 뽑기`);
 }
-/* ---------- 라운드 넘기기 ---------- */
+/* ---------- 진행카드, 라운드 보기 ---------- */
 const cards = new Map(); // 경기 id → 카드
 const smooth = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 function renderRounds() {
@@ -529,7 +529,6 @@ function renderNow() {
   }));
   $('badBox').hidden = !unfinished().some(({ m }) => SIDES.some(t => m[t].some(id => misplaced(m, t, id))));
 }
-let tabCount = 0;
 function renderTabs() {
   if (!data.rounds.length) return;
   const live = playing().filter(x => x.m.on).length, calls = playing().length - live, waits = queue().length;
@@ -543,13 +542,7 @@ function renderTabs() {
     b.append(el('span', '', can && !VIEW_ONLY ? `배정 가능 ${can}` : call ? `경기 대기 ${call}` : on ? `경기 중 ${on}` : wait ? `순서 대기 ${wait}` : '종료'));
     b.onclick = () => showRound(i); return b;
   }));
-  // 고른 라운드가 줄 밖에 있으면 보이게 넘긴다. 진행카드를 볼 때는 라운드 수가 바뀐 때만 마지막 라운드 쪽으로 넘긴다
-  const bar = $('roundTabs'), tab = view >= 0 ? bar.children[view] : tabCount !== data.rounds.length && bar.lastChild;
-  if (bar.clientWidth) tabCount = data.rounds.length;
-  if (tab && (tab.offsetLeft < bar.scrollLeft || tab.offsetLeft + tab.offsetWidth > bar.scrollLeft + bar.clientWidth)) bar.scrollLeft = tab.offsetLeft - 40;
-
-  $('stepText').textContent = view < 0 ? '진행카드' : `${view + 1} / ${data.rounds.length} 라운드`;
-  $('stepPrev').disabled = view < 0; $('stepNext').disabled = view === data.rounds.length - 1;
+  [...$('slides').children].forEach((s, i) => { s.hidden = i !== view + 1; }); // 고른 것만 보여준다
   $('addRound').hidden = view >= 0 || data.settings.stopped;
   for (const id of ['roundTitle', 'copyImage', 'copyText', 'allTwice', 'again', 'dropRound']) $(id).hidden = view < 0;
   if (view < 0) return;
@@ -559,52 +552,8 @@ function renderTabs() {
   $('dropRound').hidden = !last; $('again').hidden = !last || !open || data.settings.stopped; // 뒤 라운드가 앞 라운드를 보고 짜였으므로 마지막 라운드만 새로 짜거나 지운다
   $('again').textContent = open < r.matches.length ? `입장 전 ${open}경기 다시 뽑기` : '전체 다시 뽑기';
 }
-const slideSeen = s => { const b = $('slides'); return s.offsetLeft >= b.scrollLeft - 8 && s.offsetLeft + s.offsetWidth <= b.scrollLeft + b.clientWidth + 8; };
-// 보고 있던 라운드가 화면에서 벗어나 있으면 제자리로 돌린다
-function settle() {
-  const s = data?.rounds.length ? $('slides').children[view + 1] : null;
-  if (s && $('slides').clientWidth && !slideSeen(s)) $('slides').scrollLeft = s.offsetLeft;
-}
-let moving = 0; // 버튼으로 넘기는 동안에는 지나가는 라운드를 고른 것으로 치지 않는다
-function showRound(i, force) {
-  view = i; renderTabs();
-  const s = $('slides').children[i + 1];
-  if (slideSeen(s) && !force) return;
-  clearTimeout(moving); moving = setTimeout(() => { moving = 0; settle(); }, 150);
-  $('slides').scrollTo({ left: s.offsetLeft, behavior: 'instant' }); // 부드럽게 넘기면 느린 휴대폰에서 옆 라운드로 밀릴 수 있다
-}
-$('slides').addEventListener('scroll', () => {
-  const list = [...$('slides').children];
-  if (moving || !data?.rounds.length || !list[view + 1] || slideSeen(list[view + 1])) return;
-  const far = s => Math.abs(s.offsetLeft - $('slides').scrollLeft);
-  const i = list.reduce((best, s, j) => far(s) < far(list[best]) ? j : best, 0) - 1;
-  if (i !== view) { view = i; renderTabs(); }
-}, { passive: true });
-new ResizeObserver(settle).observe($('slides')); // 탭을 열거나 화면을 돌렸을 때
-$('stepPrev').onclick = () => showRound(view - 1);
-$('stepNext').onclick = () => showRound(view + 1);
+function showRound(i) { view = i; renderTabs(); }
 $('liveTab').onclick = () => showRound(-1);
-// 마우스로도 카드를 잡아 끌어 넘긴다. 휴대폰은 손가락으로 밀면 브라우저가 넘겨준다
-{
-  const box = $('slides'); let grab = null;
-  box.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && !e.button && data?.rounds.length) grab = { x: e.clientX, left: box.scrollLeft, from: view, on: false }; });
-  window.addEventListener('pointermove', e => {
-    if (!grab) return;
-    const d = e.clientX - grab.x;
-    if (!grab.on && Math.abs(d) < 8) return;
-    if (!grab.on) { grab.on = true; box.classList.add('grab'); clearTimeout(moving); moving = -1; }
-    box.scrollLeft = grab.left - d;
-  });
-  for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, e => {
-    const g = grab; grab = null;
-    if (!g?.on) return;
-    const d = e.clientX - g.x, to = Math.abs(d) < 50 ? g.from : g.from + (d < 0 ? 1 : -1);
-    window.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => window.removeEventListener('click', stop, true), 0); // 끌다가 놓은 것을 누른 것으로 치지 않는다
-    showRound(Math.max(-1, Math.min(data.rounds.length - 1, to)), true);
-    setTimeout(() => box.classList.remove('grab'), 100);
-  });
-  const stop = e => { e.stopPropagation(); e.preventDefault(); };
-}
 function showCard(x) {
   showRound(-1);
   const c = cards.get(x.m.id), box = c.getBoundingClientRect();
@@ -934,20 +883,38 @@ function drawTeams() {
   });
 }
 async function copyShot(name, blob, note = 'shotText') {
-  $(note).textContent = await sendImage(blob, name) ? `${name} 이미지를 복사했습니다. 카톡 대화창에 붙여넣으세요.` : `이 브라우저는 이미지 복사를 지원하지 않아 '${name}' 파일로 저장했습니다.`;
+  $(note).textContent = await sendImage(blob, name) ? `${name} 이미지를 복사했습니다. 카톡 대화창에 붙여넣으세요.` : '';
 }
-// 이미지를 복사하고 true를 돌려준다. 이미지 복사를 막는 브라우저에서는 파일로 저장하고 false를 돌려준다
+// 노트북에서는 바로 복사하고 true를 돌려준다. 휴대폰 카톡은 이미지 붙여넣기를 받지 않아, 휴대폰이거나 복사가 막히면 이미지를 띄워 보내거나 저장하게 한다
+const PHONE = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobile/.test(navigator.userAgent), KAKAO = /KAKAOTALK/i.test(navigator.userAgent);
 async function sendImage(blob, name) {
-  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); return true; } catch {
-    const a = el('a'); a.href = URL.createObjectURL(await blob); a.download = `${name}.png`; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    return false;
-  }
+  if (!PHONE) try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); return true; } catch { /* 아래에서 띄운다 */ }
+  showShot(await blob, name);
+  return false;
 }
+async function showShot(blob, name) {
+  const file = new File([blob], `${name}.png`, { type: 'image/png' }), hint = $('shotHint'), hold = '버튼이 안 되면 아래 이미지를 길게 눌러 저장하세요.';
+  const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
+  const acts = [];
+  if (navigator.canShare?.({ files: [file] })) acts.push(button('카톡으로 보내기', 'main', async () => {
+    try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') hint.textContent = '보내기를 열지 못했습니다. 저장하기를 누르거나 이미지를 길게 눌러 저장하세요.'; }
+  }));
+  // 카톡 안에서 연 화면은 저장과 공유를 막는 경우가 많아 크롬, 사파리로 넘어가는 버튼을 준다
+  if (KAKAO) acts.push(button('크롬, 사파리로 열기', 'main', () => { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); }));
+  acts.push(button('저장하기', acts.length ? '' : 'main', () => { const a = el('a'); a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove(); hint.textContent = '저장을 눌렀습니다. 갤러리나 다운로드 폴더에 없으면 아래 이미지를 길게 눌러 저장하세요.'; }));
+  acts.push(button('닫기', '', () => $('shot').close()));
+  $('shotName').textContent = name; $('shotActs').replaceChildren(...acts);
+  hint.textContent = KAKAO ? '카톡 안에서는 저장이 막힐 수 있습니다. 크롬이나 사파리로 연 뒤 다시 누르세요.' : hold;
+  $('shotImg').src = url; $('shotImg').alt = name + ' 이미지';
+  if (!$('shot').open) $('shot').showModal();
+  $('shot').scrollTop = 0;
+}
+$('shot').onclick = e => { if (e.target === $('shot')) $('shot').close(); };
+$('shotText').textContent = PHONE ? '누르면 이미지가 열립니다. 카톡으로 보내거나 저장할 수 있습니다.' : '누르면 복사됩니다. 카톡 대화창에 붙여넣으세요.';
 async function copyImage() {
   const list = copyList();
   if (!list.length) return status('복사할 대진이 없습니다.', true);
-  status(await sendImage(drawRoundImage(view), `${view + 1}라운드`) ? '대진 이미지를 복사했습니다. 카톡에 붙여넣으세요.' : '이 브라우저는 이미지 복사를 지원하지 않아 파일로 저장했습니다.');
+  status(await sendImage(drawRoundImage(view), `${view + 1}라운드`) ? '대진 이미지를 복사했습니다. 카톡에 붙여넣으세요.' : '');
 }
 $('copyText').onclick = copyText;
 $('copyImage').onclick = copyImage;
