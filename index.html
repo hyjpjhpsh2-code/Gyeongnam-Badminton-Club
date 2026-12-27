@@ -201,6 +201,9 @@ dialog .hint { margin-bottom: 12px; }
 #endBox { margin-bottom: 12px; border: 2px solid var(--main); }
 #mvp, #honors { white-space: pre-line; font-weight: 700; font-size: 15px; line-height: 1.7; letter-spacing: -.02em; word-break: keep-all; }
 #mvp:empty { display: none; }
+#copyTeams { margin-top: 10px; }
+#teamsText { margin: 6px 0 0; }
+#teamsText:empty { display: none; }
 #shots { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 #shots h3 { margin: 0 0 8px; font-size: 17px; }
 #shots .hint { margin: 8px 0 0; }
@@ -438,6 +441,8 @@ body:not(.basic) #plain { display: none; }
       </section>
       <div class="bar"><h2>팀</h2><button class="btn mo" type="button" id="power">전력 보기</button></div>
       <div id="teams"></div>
+      <button class="btn" type="button" id="copyTeams">팀 명단 이미지로 복사</button>
+      <p class="hint" id="teamsText" role="status"></p>
       <p class="hint mo" id="balance"></p>
       <p class="hint mo" id="careInfo"></p>
       <p class="alert" id="uneven"></p>
@@ -1071,6 +1076,6 @@ function endDrag(e, drop) {
 window.addEventListener('pointerup', e => endDrag(e, true));
 window.addEventListener('pointercancel', e => endDrag(e, false));
 </script>
-<script src="match.js?v=4b45ff36"></script>
+<script src="match.js?v=0f0d17eb"></script>
 </body>
 </html>

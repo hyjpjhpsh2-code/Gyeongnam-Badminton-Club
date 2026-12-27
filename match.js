@@ -367,7 +367,7 @@ function renderScore() {
     : left.length ? `남은 경기 ${left.length}개 (${[left.length > idle.length ? `경기 중 ${left.length - idle.length}` : '', idle.length ? `시작 전 ${idle.length}` : ''].filter(Boolean).join(', ')}). 점수를 모두 넣거나 대진을 삭제하면 행사 종료를 누를 수 있습니다.`
     : some ? '남은 경기가 없습니다. 행사 종료를 누르면 최종 결과가 나옵니다.' : '점수를 넣은 경기가 없습니다.';
   $('shots').hidden = !ended;
-  if (ended && $('shotList').childElementCount !== data.rounds.length + 2) $('shotList').replaceChildren(button('최종 결과', 'main', () => copyShot('최종 결과', drawFinal())), button('MVP', 'main', () => copyShot('MVP', drawMvp())), ...data.rounds.map((_, i) => button(`${i + 1}라운드`, '', () => copyShot(`${i + 1}라운드`, drawRoundImage(i)))));
+  if (ended && $('shotList').childElementCount !== data.rounds.length + 3) $('shotList').replaceChildren(button('최종 결과', 'main', () => copyShot('최종 결과', drawFinal())), button('MVP', 'main', () => copyShot('MVP', drawMvp())), button('팀 명단', '', () => copyShot('팀 명단', drawTeams())), ...data.rounds.map((_, i) => button(`${i + 1}라운드`, '', () => copyShot(`${i + 1}라운드`, drawRoundImage(i)))));
   $('end').hidden = ended; $('end').disabled = left.length > 0 || !some;
   $('resume').textContent = ended ? '행사 종료 취소' : '대진 생성 다시 시작';
   $('dropIdle').hidden = !idle.length || VIEW_ONLY;
@@ -921,8 +921,20 @@ function drawMvp() {
     text('승수, 득점, 득실차 순', W / 2, y + 28, 30, '#cfe2d8', W - 80, false);
   });
 }
-async function copyShot(name, blob) {
-  $('shotText').textContent = await sendImage(blob, name) ? `${name} 이미지를 복사했습니다. 카톡 대화창에 붙여넣으세요.` : `이 브라우저는 이미지 복사를 지원하지 않아 '${name}' 파일로 저장했습니다.`;
+// 청팀, 백팀 명단. 공개해도 되도록 이름만 가나다순으로 넣는다
+function drawTeams() {
+  const teams = SIDES.map(t => members(t).map(p => p.name).sort((a, b) => a.localeCompare(b, 'ko'))), row = 68, body = Math.max(...teams.map(x => x.length)) * row + 40;
+  return sheet(94 + 110 + body + 40, ({ text, rect, W, y }) => {
+    text('청백 팀 명단', W / 2, y + 36, 52, '#ffffff', W - 80); y += 94;
+    [['#1f5fa8', '#1a4d86', 40, '#ffffff'], ['#e3eae5', '#cdd8d1', 550, '#18211c']].forEach(([bg, top, x, col], i) => {
+      rect(bg, x, y, 490, 110 + body); rect(top, x, y, 490, 96);
+      text(`${TEAM[SIDES[i]]} ${teams[i].length}명`, x + 245, y + 50, 48, col, 440);
+      teams[i].forEach((name, k) => text(name, x + 245, y + 130 + row * k + row / 2, 46, col, 440));
+    });
+  });
+}
+async function copyShot(name, blob, note = 'shotText') {
+  $(note).textContent = await sendImage(blob, name) ? `${name} 이미지를 복사했습니다. 카톡 대화창에 붙여넣으세요.` : `이 브라우저는 이미지 복사를 지원하지 않아 '${name}' 파일로 저장했습니다.`;
 }
 // 이미지를 복사하고 true를 돌려준다. 이미지 복사를 막는 브라우저에서는 파일로 저장하고 false를 돌려준다
 async function sendImage(blob, name) {
@@ -939,6 +951,7 @@ async function copyImage() {
 }
 $('copyText').onclick = copyText;
 $('copyImage').onclick = copyImage;
+$('copyTeams').onclick = () => copyShot('팀 명단', drawTeams(), 'teamsText');
 
 function showView() {
   const match = Cloud.guest ? location.hash !== '#roster' : location.hash === '#match';
