@@ -438,7 +438,6 @@ function card(x, w, free, all) {
   if (m.on && !over) foot.append(button('입장 취소', '', () => { m.on = false; change(`${where} 입장 취소`); }));
   foot.append(dropButton(m, where));
   tools(state, foot, where, list);
-  if (data.settings.stopped && !over && !m.on) foot.hidden = false; // 대진 생성을 중지한 뒤에는 삭제 버튼을 바로 보여준다
   const side = t => { const s = el('div', 'side ' + t + (over && m.score[SIDES.indexOf(t)] < m.score[1 - SIDES.indexOf(t)] ? ' lost' : '')); s.append(names(x, t, w?.blocked)); return s; };
   box.append(state, side('blue'), mid, side('white'), foot);
   return box;
@@ -863,7 +862,7 @@ async function copyText() {
     const t = el('textarea'); t.value = text; t.style.position = 'fixed'; document.body.append(t); t.select();
     ok = document.execCommand('copy'); t.remove();
   }
-  ok ? toast('대진을 글로 복사했습니다.') : status('복사하지 못했습니다.', true);
+  ok ? status('대진을 글로 복사했습니다.') : status('복사하지 못했습니다.', true);
 }
 // 보고 있는 라운드를 한 장으로 정리한다: 지금까지의 팀 합계, 앞 라운드 결과, 이 라운드 대진(점수가 있으면 점수까지), 쉬는 사람, 기준 시각
 function drawImage() {
@@ -910,11 +909,11 @@ async function copyImage() {
   const blob = drawImage();
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-    toast('대진 이미지를 복사했습니다. 카톡에 붙여넣으세요.');
+    status('대진 이미지를 복사했습니다. 카톡에 붙여넣으세요.');
   } catch { // 이미지 복사를 막는 브라우저에서는 파일로 저장한다
     const a = el('a'); a.href = URL.createObjectURL(await blob); a.download = `${view + 1}라운드.png`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    toast('이 브라우저는 이미지 복사를 지원하지 않아 파일로 저장했습니다.');
+    status('이 브라우저는 이미지 복사를 지원하지 않아 파일로 저장했습니다.');
   }
 }
 $('copyText').onclick = copyText;

@@ -196,7 +196,6 @@ dialog .hint { margin-bottom: 12px; }
 .lost { opacity: .6; }
 #slides .who .at { margin-left: 4px; padding: 0 4px; font-size: 12px; }
 #slides .courts .hint { padding: 24px 0; text-align: center; }
-#toast { white-space: pre-line; }
 #roundStep { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 #roundStep .btn { min-width: 92px; }
 #endBox { margin-bottom: 12px; border: 2px solid var(--main); }
@@ -275,8 +274,8 @@ button.who:hover { background: var(--hit); }
 .score::-webkit-inner-spin-button { display: none; }
 .score.win { border-color: var(--main); background: var(--hit); font-weight: 700; }
 .score.wrong { border: 2px solid var(--warn); color: var(--warn); }
-#toast { position: fixed; z-index: 55; bottom: 20px; pointer-events: none; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 12px 16px; border: 2px solid var(--main); border-radius: 10px; background: var(--panel); font-weight: 700; box-shadow: 0 6px 18px #0004; }
-#toast:empty { display: none; }
+/* 화면에는 띄우지 않고 화면 낭독기로만 읽어준다. 버튼을 가려서 뺐다 */
+#toast { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #late { margin-top: 20px; border: 2px solid var(--main); }
 #late h2 { margin: 0 0 4px; }
 #late .chips, #gone .chips { padding: 6px 0; }
@@ -713,7 +712,7 @@ $('title').onclick = () => {
   if (!master) { showPower = false; clearSel(); }
   document.body.classList.toggle('basic', !master);
   render();
-  toast(master ? '레벨과 같은 편 조건을 보여줍니다. 제목을 다시 다섯 번 누르거나 새로고침하면 숨겨집니다.' : '레벨과 같은 편 조건을 숨겼습니다.');
+  status(master ? '레벨과 같은 편 조건을 보여줍니다. 제목을 다시 다섯 번 누르거나 새로고침하면 숨겨집니다.' : '레벨과 같은 편 조건을 숨겼습니다.');
 };
 
 /* ---------- 여러 명 선택, 함께 옮기기 ---------- */
@@ -1067,6 +1066,6 @@ function endDrag(e, drop) {
 window.addEventListener('pointerup', e => endDrag(e, true));
 window.addEventListener('pointercancel', e => endDrag(e, false));
 </script>
-<script src="match.js?v=f7d1ceac"></script>
+<script src="match.js?v=46822558"></script>
 </body>
 </html>
