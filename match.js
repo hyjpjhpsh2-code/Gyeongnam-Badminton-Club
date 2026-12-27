@@ -726,12 +726,16 @@ $('split').onclick = () => {
   if (!data) return;
   const list = data.players.filter(p => p.present && !p.out && p.level);
   if (list.length < 4) return status((master ? '레벨' : '실력') + '이 정해진 참석자가 4명 이상 있어야 합니다.', true);
+  if (master && FIX.some(id => $(id).value)) { $('fixBox').scrollIntoView({ block: 'center' }); return status('꼭 만들 경기를 아직 저장하지 않았습니다. 네 사람을 모두 고르거나 고른 사람을 지워주세요.', true); }
   if (data.rounds.length && !confirm('팀을 다시 나누면 지금까지의 대진과 점수가 모두 지워집니다. 계속할까요?')) return;
   const t = Engine.splitTeams(list, data.settings.together, data.settings.fixed);
   for (const p of data.players) p.team = t.blue.includes(p.id) ? 'blue' : t.white.includes(p.id) ? 'white' : null;
   data.rounds = []; data.settings.finale = data.settings.ended = false; picked = null; view = -1;
   change('팀 나누기');
-  if (data.settings.fx) Fx.split({ blue: members('blue').map(p => p.name), white: members('white').map(p => p.name) });
+  // 조건대로 나뉘었는지 확인해 알려준다. 일반 운영진 화면에는 조건이 있다는 것도 보이지 않는다
+  const s = data.settings, todo = s.fixed.map(f => [f, fixState(f, true, [f])]), off = todo.filter(([, st]) => st[0] !== '다음 대진에 넣음');
+  const say = () => { if (master && s.fixed.length) toast(`꼭 만들 경기 ${s.fixed.length}개 중 ${s.fixed.length - off.length}개에 맞춰 팀을 나눴습니다.${off.map(([f, st]) => `\n${fixText(f)}: ${st[0]}`).join('')}`); };
+  if (s.fx) Fx.split({ blue: members('blue').map(p => p.name), white: members('white').map(p => p.name) }).then(say); else say();
 };
 // 팀, 대진, 점수, 경기 제외를 모두 비운다. 명단, 레벨, 참석 여부, 경기 설정은 그대로 둔다
 $('reset').onclick = () => {
@@ -761,10 +765,11 @@ for (const id of ['duoA', 'duoB']) $(id).onchange = () => {
   if (Engine.clash([...s.together, two], s.fixed)) return status('이미 정한 같은 편이나 꼭 만들 경기와 어긋나 추가할 수 없습니다.', true);
   if (!s.together.some(x => Engine.key(...x) === Engine.key(...two))) { s.together.push(two); change('같은 편 조건 변경'); }
 };
-$('fixAdd').onclick = () => {
-  if (!data) return;
-  const boxes = ['fixA', 'fixB', 'fixC', 'fixD'].map($), f = boxes.map(b => b.value), s = data.settings, staff = s.staff.filter(byId), bad = text => { $('fixErr').textContent = text; };
-  if (f.some(id => !id)) return bad('네 사람을 모두 골라주세요.');
+// 네 사람을 모두 고르면 바로 저장한다
+const FIX = ['fixA', 'fixB', 'fixC', 'fixD'];
+for (const id of FIX) $(id).onchange = () => {
+  const boxes = FIX.map($), f = boxes.map(b => b.value), s = data.settings, staff = s.staff.filter(byId), bad = text => { $('fixErr').textContent = text; }, left = f.filter(v => !v).length;
+  if (left) return bad(left < 4 ? `${left}명을 더 고르면 저장됩니다.` : '');
   if (new Set(f).size < 4) return bad('서로 다른 네 사람을 골라주세요.');
   if (s.fixed.some(x => Engine.matchKey(...x) === Engine.matchKey(...f))) return bad('이미 추가한 경기입니다.');
   if (s.fixed.length >= 20) return bad('꼭 만들 경기는 20개까지 정할 수 있습니다.');
@@ -772,6 +777,7 @@ $('fixAdd').onclick = () => {
   if (Engine.clash(s.together, [...s.fixed, f])) return bad('이미 정한 같은 편이나 꼭 만들 경기와 팀이 어긋나 추가할 수 없습니다.');
   bad(''); for (const b of boxes) b.value = '';
   s.fixed.push(f); change('꼭 만들 경기 변경');
+  toast(`저장했습니다: ${fixText(f)}.${data.players.some(p => p.team) && fixState(f, true, [f])[1] ? ' 지금 팀과 맞지 않으니 팀을 다시 나누세요.' : ''}`);
 };
 $('courts').onchange = () => {
   if (!data) return;

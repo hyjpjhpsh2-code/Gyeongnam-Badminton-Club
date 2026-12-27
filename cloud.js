@@ -9,6 +9,8 @@ const Cloud = (() => {
   let seen = {}; // 화면이 마지막으로 받은 점수
   const path = p => D.ref(db, ROOT + '/' + p);
   const parse = s => { const v = s.val(); return v ? { ...JSON.parse(v.json), rev: v.rev } : null; };
+  // 예전 화면을 켜둔 기기가 저장하면 '꼭 만들 경기'가 통째로 빠진다. 이 화면이 알던 값을 되살린다
+  const heal = d => { if (d && all && !d.settings.fixed) d.settings.fixed = all.settings.fixed; return d; };
   const at = id => scores[id] || [null, null];
   const boot = (async () => {
     const [app, database] = await Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-database.js')]);
@@ -112,7 +114,7 @@ const Cloud = (() => {
     document.body.classList.toggle('guest', guest);
     await boot; await follow();
     if (!open) { setup(); return new Promise(() => {}); }
-    if (key) await listen('private/' + key, s => { all = parse(s) || all; }).catch(e => { if (/permission/i.test(e.code || e.message)) { localStorage.removeItem(KEY); location.reload(); } throw e; });
+    if (key) await listen('private/' + key, s => { all = heal(parse(s)) || all; }).catch(e => { if (/permission/i.test(e.code || e.message)) { localStorage.removeItem(KEY); location.reload(); } throw e; });
     menu();
   })() : null;
   ready?.catch(e => { console.error(e); sheet('연결하지 못했습니다', make('p', { textContent: '인터넷 연결을 확인한 뒤 새로고침하세요.' })); });
@@ -138,7 +140,7 @@ const Cloud = (() => {
       return { code: 200, json: { ...saved, rev } };
     } catch {
       const was = await D.get(path('private/' + key)).then(parse, () => null);
-      if (was && was.rev !== body.rev) { all = was; return { code: 409, json: give() }; }
+      if (was && was.rev !== body.rev) { all = heal(was); return { code: 409, json: give() }; }
       throw new Error('새로고침한 뒤 다시 로그인하세요.');
     }
   }
