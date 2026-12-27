@@ -199,6 +199,8 @@ dialog .hint { margin-bottom: 12px; }
 #roundStep { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 #roundStep .btn { min-width: 92px; }
 #endBox { margin-bottom: 12px; border: 2px solid var(--main); }
+#mvp, #honors { white-space: pre-line; font-weight: 700; font-size: 15px; line-height: 1.7; letter-spacing: -.02em; word-break: keep-all; }
+#mvp:empty { display: none; }
 #shots { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 #shots h3 { margin: 0 0 8px; font-size: 17px; }
 #shots .hint { margin: 8px 0 0; }
@@ -445,7 +447,7 @@ body:not(.basic) #plain { display: none; }
       <div class="bar"><h2>점수</h2><a class="btn" href="board.html" target="_blank" rel="noopener">현황판 열기</a></div>
       <div id="total"><div class="blue"><span>청팀</span><b id="sum-blue">0</b><small id="win-blue"></small></div><div class="white"><span>백팀</span><b id="sum-white">0</b><small id="win-white"></small></div></div>
       <div id="tug" aria-hidden="true"><i></i></div>
-      <section class="panel" id="endBox" hidden><h2 id="endTitle"></h2><p id="endText"></p><div class="acts"><button class="btn warn" type="button" id="dropIdle"></button><button class="btn main" type="button" id="end">행사 종료</button><button class="btn" type="button" id="resume"></button></div><div id="shots" hidden><h3>결과를 이미지로 복사</h3><div class="acts" id="shotList"></div><p class="hint" id="shotText" role="status">누르면 복사됩니다. 카톡 대화창에 붙여넣으세요.</p></div></section>
+      <section class="panel" id="endBox" hidden><h2 id="endTitle"></h2><p id="endText"></p><p id="mvp"></p><div class="acts"><button class="btn warn" type="button" id="dropIdle"></button><button class="btn main" type="button" id="end">행사 종료</button><button class="btn" type="button" id="resume"></button></div><div id="shots" hidden><h3>결과를 이미지로 복사</h3><div class="acts" id="shotList"></div><p class="hint" id="shotText" role="status">누르면 복사됩니다. 카톡 대화창에 붙여넣으세요.</p></div></section>
       <div id="strip" role="group" aria-label="코트 현황"></div>
       <button class="btn main" type="button" id="draw"></button>
       <div id="badBox" hidden>
@@ -477,8 +479,8 @@ body:not(.basic) #plain { display: none; }
       <details id="records" hidden>
         <summary>개인 기록</summary>
         <div class="setting"><label class="check"><input type="checkbox" id="recordsPublic">종료 전에도 회원에게 공개</label></div>
-        <p id="honors"></p>
-        <table><thead><tr><th scope="col">이름</th><th scope="col">경기</th><th scope="col">승</th><th scope="col">패</th><th scope="col">득실</th></tr></thead><tbody id="recordRows"></tbody></table>
+        <p class="hint">MVP와 순서는 승수, 득점, 득실차 순으로 정합니다.</p><p id="honors"></p>
+        <table><thead><tr><th scope="col">이름</th><th scope="col">경기</th><th scope="col">승</th><th scope="col">패</th><th scope="col">득점</th><th scope="col">득실</th></tr></thead><tbody id="recordRows"></tbody></table>
       </details>
       <div class="acts"><button class="btn warn grow" type="button" id="stop">대진 생성 중지</button><button class="btn grow" type="button" id="finale"></button></div>
     </div>
@@ -553,8 +555,8 @@ body:not(.basic) #plain { display: none; }
   <button class="btn main" type="button" id="guideClose">닫기</button>
 </dialog>
 
-<script src="engine.js?v=89254e1b"></script>
-<script src="fx.js?v=e5123130"></script>
+<script src="engine.js?v=8b1b7e97"></script>
+<script src="fx.js?v=b9dda640"></script>
 <script src="shared.js?v=77ee11f6"></script>
 <script src="cloud.js?v=92970609" data-role="main"></script>
 <script>
@@ -1069,6 +1071,6 @@ function endDrag(e, drop) {
 window.addEventListener('pointerup', e => endDrag(e, true));
 window.addEventListener('pointercancel', e => endDrag(e, false));
 </script>
-<script src="match.js?v=a7426d2d"></script>
+<script src="match.js?v=4b45ff36"></script>
 </body>
 </html>

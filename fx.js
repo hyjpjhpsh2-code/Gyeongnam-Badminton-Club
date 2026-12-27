@@ -178,10 +178,10 @@ const Fx = (() => {
     requestAnimationFrame(tick);
   }
 
-  function finale({ event, sum, win, honors }) {
+  function finale({ event, sum, honors }) {
     const s = open(event + ' 최종 결과', 'fx-final'), nums = make('div', 'nums');
-    const big = ['blue', 'white'].map((t, i) => { const e = make('div', t, NAME[t]), b = make('b', '', 0); e.append(b, make('span', '', win[i] + '승')); nums.append(e); return b; });
-    const text = sum[0] === sum[1] ? '무승부' : `${NAME[sum[0] > sum[1] ? 'blue' : 'white']} 우승!`;
+    const big = ['blue', 'white'].map(t => { const e = make('div', t, NAME[t]), b = make('b', '', 0); e.append(b); nums.append(e); return b; });
+    const text = sum[0] === sum[1] ? '무승부' : `${NAME[sum[0] > sum[1] ? 'blue' : 'white']} 승리!`;
     const winner = make('div', 'winner', text);
     s.stage.append(nums, winner, ...honors.map(h => make('p', '', h)));
     let ended = false;

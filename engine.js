@@ -320,24 +320,23 @@ const Engine = (() => {
     }
     return { sum, win };
   }
+  // MVP와 기록 순서: 승수, 득점, 득실차 순. 점수 2배 경기도 개인 득점은 그대로 센다
+  const byRank = (a, b) => b.win - a.win || b.point - a.point || b.diff - a.diff;
   function records(d) {
-    const by = new Map(d.players.map(p => [p.id, { name: p.name, team: p.team, games: 0, win: 0, lose: 0, diff: 0 }]));
+    const by = new Map(d.players.map(p => [p.id, { name: p.name, team: p.team, games: 0, win: 0, lose: 0, point: 0, diff: 0 }]));
     for (const r of d.rounds) for (const m of r.matches) if (scored(m)) ['blue', 'white'].forEach((t, i) => {
       const diff = m.score[i] - m.score[1 - i];
-      for (const id of m[t]) { const x = by.get(id); x.games++; x.diff += diff; if (diff > 0) x.win++; if (diff < 0) x.lose++; }
+      for (const id of m[t]) { const x = by.get(id); x.games++; x.point += m.score[i]; x.diff += diff; if (diff > 0) x.win++; if (diff < 0) x.lose++; }
     });
-    return [...by.values()].filter(x => x.games).sort((a, b) => b.win - a.win || b.diff - a.diff || a.name.localeCompare(b.name, 'ko'));
+    return [...by.values()].filter(x => x.games).sort((a, b) => byRank(a, b) || a.name.localeCompare(b.name, 'ko'));
   }
-  function honors(list) {
-    if (!list.length) return [];
-    const top = (k, text) => {
-      const n = Math.max(...list.map(x => x[k]));
-      if (n <= 0) return null;
-      const who = list.filter(x => x[k] === n).map(x => x.name);
-      return `${text[0]}: ${who.slice(0, 4).join(', ')}${who.length > 4 ? ` 외 ${who.length - 4}명` : ''} (${text[1](n)})`;
-    };
-    return [top('win', ['최다승', n => n + '승']), top('diff', ['최고 득실', n => '+' + n])].filter(Boolean);
+  // 전체, 청팀, 백팀의 MVP. 세 기준이 모두 같으면 공동 MVP
+  function mvps(list) {
+    const top = xs => { const x = [...xs].sort(byRank); return x.length && x[0].win ? x.filter(y => !byRank(x[0], y)) : []; };
+    return [['전체 MVP', '', list], ['청팀 MVP', 'blue', list.filter(x => x.team === 'blue')], ['백팀 MVP', 'white', list.filter(x => x.team === 'white')]]
+      .map(([title, team, xs]) => { const who = top(xs), x = who[0]; return x && { title, team, names: who.map(y => y.name).join(', '), text: `${x.win}승, ${x.point}득점, 득실 ${x.diff > 0 ? '+' : ''}${x.diff}` }; }).filter(Boolean);
   }
+  const honors = list => mvps(list).map(x => `${x.title}: ${x.names} (${x.text})`);
   // 예전에 저장한 자료에 새 항목을 채운다. STAFF: 이번 행사의 운영진 (회원 id)
   const STAFF = ['p12', 'p3', 'p17', 'p19'];
   function upgrade(d) {
@@ -349,6 +348,6 @@ const Engine = (() => {
     if (s.ended && d.rounds.some(r => r.matches.some(m => !scored(m)))) s.ended = false;
     return d;
   }
-  return { crew, crewShort, musts, fixtures, matchKey, clash, plan, upgrade, front, back, value, avg, key, pairPower, splitTeams, history, care, drawRound, drawOne, refill, scored, playing, queue, onCourts, ready, misplaced, freeCourts, waiting, resting, totals, records, honors, firsts };
+  return { crew, crewShort, musts, fixtures, matchKey, clash, plan, upgrade, front, back, value, avg, key, pairPower, splitTeams, history, care, drawRound, drawOne, refill, scored, playing, queue, onCourts, ready, misplaced, freeCourts, waiting, resting, totals, records, mvps, honors, firsts };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
