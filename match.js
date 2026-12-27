@@ -815,9 +815,13 @@ for (const id of ['fx', 'recordsPublic']) $(id).onchange = () => { if (data) { d
 $('power').onclick = () => { showPower = !showPower; renderMatch(); };
 // 종료하면 새 라운드와 대진을 만들지 않는다. 이미 만든 대진은 남겨두고, 필요하면 지운다
 // 끝내기는 두 단계: 대진 생성 중지 → 남은 경기를 마치거나 삭제 → 행사 종료
+// 중지하면 코트를 받지 않은 대진은 지운다. 경기 중, 경기 대기, 점수가 있는 경기는 남긴다
 $('stop').onclick = () => {
-  if (!confirm('대진 생성을 중지할까요?\n새 라운드는 더 만들어지지 않습니다. 이미 만든 대진은 계속 진행하거나 삭제할 수 있습니다.')) return;
-  data.settings.stopped = true; change('대진 생성 중지');
+  const list = queue(), on = playing().length;
+  if (!confirm(`대진 생성을 중지할까요?\n${list.length ? `코트에 배정되지 않은 대진 ${list.length}경기를 삭제하고, ` : ''}새 대진은 더 만들지 않습니다.\n경기 중이거나 경기 대기인 ${on}경기와 끝난 경기의 점수는 그대로 남습니다.`)) return;
+  for (const x of list) removeMatch(x.m);
+  data.settings.stopped = true; picked = null; view = -1; change('대진 생성 중지');
+  toast(`대진 생성을 중지했습니다.${list.length ? ` 기다리던 대진 ${list.length}경기를 삭제했습니다.` : ''} 남은 경기는 ${on}경기입니다.`);
   $('endBox').scrollIntoView({ block: 'center', behavior: smooth() });
 };
 $('end').onclick = () => {
