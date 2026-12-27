@@ -485,7 +485,9 @@ function renderRounds() {
     if (!list.length) grid.append(el('p', 'hint', '진행 중이거나 기다리는 경기가 없습니다.'));
     box.append(grid); return box;
   };
-  const left = all.flat().filter(x => !scored(x.m)).sort((a, b) => (a.m.court || 100) - (b.m.court || 100)); // 코트 번호순, 그다음 라운드 순서
+  // 진행카드는 코트 수만큼만 보여준다. 코트에 있는 경기를 번호순으로 놓고, 빈 코트가 있으면 바로 넣을 수 있는 경기, 다음 순서 경기로 채운다
+  const open = all.flat().filter(x => !scored(x.m)), on = open.filter(x => x.m.court).sort((a, b) => a.m.court - b.m.court), wait = open.filter(x => !x.m.court);
+  const left = [...on, ...wait.sort((a, b) => !!waits.get(b.m)?.ok - !!waits.get(a.m)?.ok).slice(0, Math.max(0, data.settings.courts - on.length))];
   $('slides').replaceChildren(slide('진행카드', left, true), ...all.map((list, i) => slide(`${i + 1}라운드`, list.sort((a, b) => rank(a) - rank(b)))));
 }
 // 코트 줄, 라운드 표시, 휴식 명단
