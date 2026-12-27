@@ -12,10 +12,10 @@ function clean(body) {
     levels.push({ name: l.name.trim(), meaning: l.meaning.trim(), easy: l.easy });
   }
   if (!int(body.settings.target, 5, 50) || !int(body.settings.courts, 1, 12)) return '내기 점수나 코트 수가 올바르지 않습니다.';
-  const { target, courts, fx, recordsPublic, finale, ended, staff, together, fixed } = body.settings;
+  const { target, courts, fx, recordsPublic, finale, ended, stopped, staff, together, fixed } = body.settings;
   const bool = v => typeof v === 'boolean';
-  if (![fx, recordsPublic, finale, ended].every(bool) || !Array.isArray(staff) || !Array.isArray(together) || !Array.isArray(fixed)) return '페이지가 예전 버전입니다. 새로고침하세요.';
-  const settings = { target, courts, fx, recordsPublic, finale, ended };
+  if (![fx, recordsPublic, finale, ended, stopped].every(bool) || !Array.isArray(staff) || !Array.isArray(together) || !Array.isArray(fixed)) return '페이지가 예전 버전입니다. 새로고침하세요.';
+  const settings = { target, courts, fx, recordsPublic, finale, ended, stopped };
   if (body.players.length > 300) return '인원이 너무 많습니다.';
   const ids = new Set(), names = new Set(), players = [];
   for (const p of body.players) {

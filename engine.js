@@ -312,6 +312,9 @@ const Engine = (() => {
     const has = id => d.players.some(p => p.id === id), s = d.settings;
     s.staff ??= STAFF.filter(has); s.together ??= []; s.fixed ??= []; s.ended ??= false;
     for (const r of d.rounds) for (const m of r.matches) m.on ??= false;
+    // stopped: 대진 생성 중지, ended: 행사 종료. 종료는 중지한 뒤 남은 경기가 없을 때만 된다
+    s.stopped ??= s.ended;
+    if (s.ended && d.rounds.some(r => r.matches.some(m => !scored(m)))) s.ended = false;
     return d;
   }
   return { crew, crewShort, musts, fixtures, matchKey, clash, plan, upgrade, front, back, value, avg, key, pairPower, splitTeams, history, care, drawRound, drawOne, scored, playing, queue, onCourts, ready, misplaced, freeCourts, waiting, resting, totals, records, honors, firsts };

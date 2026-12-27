@@ -26,7 +26,7 @@ let mundos = [], mbase = null;
 const TRACK = ['team', 'present', 'out'];
 const msnap = () => ({
   rounds: JSON.stringify(data.rounds),
-  set: JSON.stringify({ target: data.settings.target, courts: data.settings.courts, ended: data.settings.ended }),
+  set: JSON.stringify({ target: data.settings.target, courts: data.settings.courts, ended: data.settings.ended, stopped: data.settings.stopped }),
   who: new Map(data.players.map(p => [p.id, TRACK.map(k => p[k])]))
 });
 function recordMatch(text) {
@@ -52,9 +52,9 @@ function undoMatch() {
 }
 
 /* ---------- 대진 만들기 ---------- */
-// 새 라운드를 모든 코트만큼 짠다. 만든 경기들을 돌려준다. 행사를 종료한 뒤에는 만들지 않는다
+// 새 라운드를 모든 코트만큼 짠다. 만든 경기들을 돌려준다. 대진 생성을 중지한 뒤에는 만들지 않는다
 function nextRound() {
-  if (data.settings.ended || data.rounds.length >= 200) return [];
+  if (data.settings.stopped || data.rounds.length >= 200) return [];
   const matches = Engine.drawRound(ready(), data.pairs, data.rounds, data.settings.courts, Engine.care(data), Engine.plan(data, data.rounds));
   if (!matches.length) return [];
   data.rounds.push({ target: data.settings.target, pulled: [], matches });
@@ -114,7 +114,7 @@ function moveTeam(id, team) {
 }
 // 새로 배치한 사람이 뛸 대진을 마련한다. 진행 중인 경기는 건드리지 않는다
 function seatNew() {
-  if (data.settings.ended) return { made: [], text: '행사가 종료되어 새 대진은 만들지 않습니다.' };
+  if (data.settings.stopped) return { made: [], text: '대진 생성을 중지해 새 대진은 만들지 않습니다.' };
   if (!queue().length) {
     const made = nextRound();
     return { made, text: made.length ? `${data.rounds.length}라운드 대진을 짰습니다.` : '대진은 팀마다 2명 이상일 때 짤 수 있습니다.' };
@@ -347,14 +347,17 @@ function renderScore() {
   SIDES.forEach((t, i) => { Fx.count($('sum-' + t), sum[i]); $('win-' + t).textContent = win[i] + '승'; });
   $('tug').firstElementChild.style.width = (all ? sum[0] / all * 100 : 50) + '%';
   $('finale').textContent = data.settings.finale ? '현황판의 결과 발표 끝내기' : '최종 결과 발표';
-  const { ended } = data.settings, left = unfinished(), idle = left.filter(x => !x.m.on), some = data.rounds.some(r => r.matches.some(scored));
+  const { ended, stopped } = data.settings, left = unfinished(), idle = left.filter(x => !x.m.on), some = data.rounds.some(r => r.matches.some(scored));
   $('finale').hidden = !data.settings.finale && !(ended && some);
   $('finale').classList.toggle('main', !data.settings.finale && !left.length);
-  $('end').hidden = !data.rounds.length;
-  $('end').textContent = ended ? '종료 취소, 경기 계속하기' : '행사 종료하기';
-  $('endBox').hidden = !ended || !data.rounds.length;
-  $('endTitle').textContent = left.length ? '행사 종료, 남은 경기 정리 중' : !some ? '행사 종료' : sum[0] === sum[1] ? '최종 결과: 무승부' : `최종 결과: ${TEAM[SIDES[sum[0] > sum[1] ? 0 : 1]]} 우승`;
-  $('endText').textContent = left.length ? [left.length > idle.length ? `경기 중 ${left.length - idle.length}경기` : '', idle.length ? `시작하지 않은 대진 ${idle.length}경기` : ''].filter(Boolean).join(', ') : some ? `청팀 ${sum[0]}점 ${win[0]}승, 백팀 ${sum[1]}점 ${win[1]}승` : '';
+  $('stop').hidden = !data.rounds.length || stopped;
+  $('endBox').hidden = VIEW_ONLY ? !ended : !stopped;
+  $('endTitle').textContent = !ended ? '대진 생성 중지됨' : sum[0] === sum[1] ? '최종 결과: 무승부' : `최종 결과: ${TEAM[SIDES[sum[0] > sum[1] ? 0 : 1]]} 우승`;
+  $('endText').textContent = ended ? `청팀 ${sum[0]}점 ${win[0]}승, 백팀 ${sum[1]}점 ${win[1]}승`
+    : left.length ? `남은 경기 ${left.length}개 (${[left.length > idle.length ? `경기 중 ${left.length - idle.length}` : '', idle.length ? `시작 전 ${idle.length}` : ''].filter(Boolean).join(', ')}). 점수를 모두 넣거나 대진을 삭제하면 행사 종료를 누를 수 있습니다.`
+    : some ? '남은 경기가 없습니다. 행사 종료를 누르면 최종 결과가 나옵니다.' : '점수를 넣은 경기가 없습니다.';
+  $('end').hidden = ended; $('end').disabled = left.length > 0 || !some;
+  $('resume').textContent = ended ? '행사 종료 취소' : '대진 생성 다시 시작';
   $('dropIdle').hidden = !idle.length || VIEW_ONLY;
   $('dropIdle').textContent = `시작하지 않은 대진 ${idle.length}경기 모두 삭제`;
 
@@ -369,7 +372,7 @@ function renderScore() {
     return tr;
   }));
 
-  $('draw').hidden = data.rounds.length > 0 || ended;
+  $('draw').hidden = data.rounds.length > 0 || stopped;
   $('draw').textContent = '1라운드 대진 뽑기';
   $('addRound').textContent = `${data.rounds.length + 1}라운드 대진 미리 만들기`;
 }
@@ -422,11 +425,11 @@ function card(x, w, free, all) {
   else mid.append(button('종료', 'stop', () => openGame({ step: 'score', id: m.id })));
   if (over && !VIEW_ONLY) mid.firstChild.setAttribute('aria-label', `${where} ${m.score.join(' 대 ')}, 점수 수정`);
   foot.append(twiceButton(m, where));
-  if (!over && !m.on && !data.settings.ended) foot.append(button('다시 뽑기', '', () => redraw(x)));
+  if (!over && !m.on) foot.append(button('다시 뽑기', '', () => redraw(x)));
   if (m.on && !over) foot.append(button('입장 취소', '', () => { m.on = false; change(`${where} 입장 취소`); }));
   foot.append(dropButton(m, where));
   tools(state, foot, where, list);
-  if (data.settings.ended && !over && !m.on) foot.hidden = false; // 종료한 뒤에는 삭제 버튼을 바로 보여준다
+  if (data.settings.stopped && !over && !m.on) foot.hidden = false; // 대진 생성을 중지한 뒤에는 삭제 버튼을 바로 보여준다
   const side = t => { const s = el('div', 'side ' + t + (over && m.score[SIDES.indexOf(t)] < m.score[1 - SIDES.indexOf(t)] ? ' lost' : '')); s.append(names(x, t, w?.blocked)); return s; };
   box.append(state, side('blue'), mid, side('white'), foot);
   return box;
@@ -492,7 +495,7 @@ function renderRounds() {
 }
 // 코트 줄, 라운드 표시, 휴식 명단
 function renderNow() {
-  const list = Engine.waiting(data), free = Engine.freeCourts(data), can = !data.settings.ended && (list.some(x => x.ok) || !list.length);
+  const list = Engine.waiting(data), free = Engine.freeCourts(data), can = list.some(x => x.ok) || (!list.length && !data.settings.stopped);
   const on = playing(), courts = [...new Set([...Array.from({ length: data.settings.courts }, (_, i) => i + 1), ...on.map(x => x.m.court)])].sort((a, b) => a - b);
   $('strip').hidden = !data.rounds.length;
   $('strip').replaceChildren(...courts.map(c => {
@@ -536,13 +539,13 @@ function renderTabs() {
 
   $('stepText').textContent = view < 0 ? '진행카드' : `${view + 1} / ${data.rounds.length} 라운드`;
   $('stepPrev').disabled = view < 0; $('stepNext').disabled = view === data.rounds.length - 1;
-  $('addRound').hidden = view >= 0 || data.settings.ended;
+  $('addRound').hidden = view >= 0 || data.settings.stopped;
   for (const id of ['roundTitle', 'copyImage', 'copyText', 'allTwice', 'again', 'dropRound']) $(id).hidden = view < 0;
   if (view < 0) return;
   const r = data.rounds[view], last = view === data.rounds.length - 1, open = fresh(r).length;
   $('roundTitle').textContent = `${view + 1}라운드 전체 (${r.target}점 내기)`;
   $('allTwice').textContent = r.matches.every(m => m.double) ? '전체 2배 해제' : '전체 2배';
-  $('dropRound').hidden = !last; $('again').hidden = !last || !open || data.settings.ended; // 뒤 라운드가 앞 라운드를 보고 짜였으므로 마지막 라운드만 새로 짜거나 지운다
+  $('dropRound').hidden = !last; $('again').hidden = !last || !open || data.settings.stopped; // 뒤 라운드가 앞 라운드를 보고 짜였으므로 마지막 라운드만 새로 짜거나 지운다
   $('again').textContent = open < r.matches.length ? `입장 전 ${open}경기 다시 뽑기` : '전체 다시 뽑기';
 }
 const slideSeen = s => { const b = $('slides'); return s.offsetLeft >= b.scrollLeft - 8 && s.offsetLeft + s.offsetWidth <= b.scrollLeft + b.clientWidth + 8; };
@@ -684,11 +687,11 @@ function drawGame() {
       now.score = v; closeGame();
       if (edit) { change(`${court}코트 점수`); return toast(`${court}코트 점수를 ${v.join(' : ')}로 고쳤습니다.`); }
       // 짜둔 대진이 없으면 다음 라운드를 만들고, 바로 뛸 수 있는 경기를 빈 코트에 넣는다
-      const ended = data.settings.ended, put = ended ? [] : nextGame(court).filter(m => !m.on && !before.has(m.id));
+      const { stopped } = data.settings, put = nextGame(court).filter(m => !m.on && !before.has(m.id));
       picked = null; view = -1;
       change(`${court}코트 점수`);
       if (put.length) return landed(put);
-      toast(`${court}코트 점수를 저장했습니다.${ended ? '' : ' 바로 넣을 수 있는 경기가 없습니다. ' + (queue().length ? waitHint(Engine.waiting(data))[0] : '대진을 짜려면 팀마다 2명 이상 있어야 합니다.')}`);
+      toast(`${court}코트 점수를 저장했습니다.${!unfinished().length && stopped ? ' 남은 경기가 없습니다. 행사 종료를 누르세요.' : stopped && !queue().length ? ' 대진 생성을 중지해 새 경기는 넣지 않습니다.' : ' 바로 넣을 수 있는 경기가 없습니다. ' + (queue().length ? waitHint(Engine.waiting(data))[0] : '대진을 짜려면 팀마다 2명 이상 있어야 합니다.')}`);
     };
     return box.replaceChildren(form);
   }
@@ -696,7 +699,7 @@ function drawGame() {
     const { court } = game, list = Engine.waiting(data), ok = list.filter(x => x.ok), err = el('p', 'alert'), out = [];
     err.id = 'gameErr';
     out.push(el('h2', '', `${court}코트가 비어 있습니다`));
-    if (data.settings.ended) out.push(el('p', '', '행사를 종료해 새 경기를 넣지 않습니다.'));
+    if (data.settings.stopped && !list.length) out.push(el('p', '', '대진 생성을 중지해 새 경기를 넣지 않습니다.'));
     else if (ok.length || !list.length) {
       const x = ok[0];
       out.push(el('p', '', x ? `${x.no}라운드 ${x.k}경기: ${pairText(x.m)}` : `${data.rounds.length + 1}라운드 대진을 ${data.settings.courts}개 코트만큼 한꺼번에 만들고, 바로 뛸 수 있는 경기를 이 코트에 넣습니다.`));
@@ -709,7 +712,7 @@ function drawGame() {
 
 /* ---------- 버튼 ---------- */
 function addRound() {
-  if (data.settings.ended) return status('행사를 종료한 뒤에는 새 대진을 만들지 않습니다.', true);
+  if (data.settings.stopped) return status('대진 생성을 중지한 뒤에는 새 대진을 만들지 않습니다.', true);
   if (data.rounds.length >= 200) return status('라운드를 더 만들 수 없습니다.', true);
   const made = nextRound();
   if (!made.length) return status('대진을 짜려면 팀마다 2명 이상 있어야 합니다.', true);
@@ -737,7 +740,7 @@ $('split').onclick = () => {
   if (data.rounds.length && !confirm('팀을 다시 나누면 지금까지의 대진과 점수가 모두 지워집니다. 계속할까요?')) return;
   const t = Engine.splitTeams(list, data.settings.together, data.settings.fixed);
   for (const p of data.players) p.team = t.blue.includes(p.id) ? 'blue' : t.white.includes(p.id) ? 'white' : null;
-  data.rounds = []; data.settings.finale = data.settings.ended = false; picked = null; view = -1;
+  data.rounds = []; data.settings.finale = data.settings.ended = data.settings.stopped = false; picked = null; view = -1;
   change('팀 나누기');
   // 조건대로 나뉘었는지 확인해 알려준다. 일반 운영진 화면에는 조건이 있다는 것도 보이지 않는다
   const s = data.settings, todo = s.fixed.map(f => [f, fixState(f, true, [f])]), off = todo.filter(([, st]) => st[0] !== '다음 대진에 넣음');
@@ -748,7 +751,7 @@ $('split').onclick = () => {
 $('reset').onclick = () => {
   if (!data || !confirm('팀, 대진, 점수를 모두 지우고 처음 상태로 돌아갈까요?\n명단과 참석 여부는 그대로 남습니다.')) return;
   for (const p of data.players) { p.team = null; p.out = false; }
-  data.rounds = []; data.settings.finale = data.settings.ended = false; picked = null; view = -1;
+  data.rounds = []; data.settings.finale = data.settings.ended = data.settings.stopped = false; picked = null; view = -1;
   $('setup').open = true;
   change('팀, 대진 초기화');
   toast('팀과 대진을 모두 비웠습니다. 잘못 눌렀다면 되돌리기를 누르세요.');
@@ -801,12 +804,21 @@ $('easy').onchange = () => {
 for (const id of ['fx', 'recordsPublic']) $(id).onchange = () => { if (data) { data.settings[id] = $(id).checked; change(); } };
 $('power').onclick = () => { showPower = !showPower; renderMatch(); };
 // 종료하면 새 라운드와 대진을 만들지 않는다. 이미 만든 대진은 남겨두고, 필요하면 지운다
+// 끝내기는 두 단계: 대진 생성 중지 → 남은 경기를 마치거나 삭제 → 행사 종료
+$('stop').onclick = () => {
+  if (!confirm('대진 생성을 중지할까요?\n새 라운드는 더 만들어지지 않습니다. 이미 만든 대진은 계속 진행하거나 삭제할 수 있습니다.')) return;
+  data.settings.stopped = true; change('대진 생성 중지');
+  $('endBox').scrollIntoView({ block: 'center', behavior: smooth() });
+};
 $('end').onclick = () => {
+  if (unfinished().length || !confirm('행사를 종료하고 최종 결과를 보여줄까요?')) return;
+  data.settings.ended = true; change('행사 종료');
+  $('endBox').scrollIntoView({ block: 'center', behavior: smooth() });
+};
+$('resume').onclick = () => {
   const s = data.settings;
   if (s.ended) { s.ended = s.finale = false; return change('행사 종료 취소'); }
-  if (!confirm('행사를 종료할까요?\n새로운 라운드와 대진이 더 만들어지지 않습니다. 진행 중인 경기는 점수까지 넣을 수 있고, 남은 대진은 삭제할 수 있습니다.')) return;
-  s.ended = true; change('행사 종료');
-  $('endBox').scrollIntoView({ block: 'center', behavior: smooth() });
+  s.stopped = false; change('대진 생성 다시 시작');
 };
 $('dropIdle').onclick = () => {
   const list = unfinished().filter(x => !x.m.on);

@@ -9,8 +9,8 @@ const Cloud = (() => {
   let seen = {}; // 화면이 마지막으로 받은 점수
   const path = p => D.ref(db, ROOT + '/' + p);
   const parse = s => { const v = s.val(); return v ? { ...JSON.parse(v.json), rev: v.rev } : null; };
-  // 예전 화면을 켜둔 기기가 저장하면 '꼭 만들 경기'가 통째로 빠진다. 이 화면이 알던 값을 되살린다
-  const heal = d => { if (d && all && !d.settings.fixed) d.settings.fixed = all.settings.fixed; return d; };
+  // 예전 화면을 켜둔 기기가 저장하면 '꼭 만들 경기'와 대진 생성 중지가 통째로 빠진다. 이 화면이 알던 값을 되살린다
+  const heal = d => { for (const k of ['fixed', 'stopped']) if (d && all) d.settings[k] ??= all.settings[k]; return d; };
   const at = id => scores[id] || [null, null];
   const boot = (async () => {
     const [app, database] = await Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-database.js')]);
