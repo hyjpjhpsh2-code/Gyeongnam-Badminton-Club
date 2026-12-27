@@ -91,11 +91,16 @@ const labelOf = (m, k) => m.court ? `${m.court}코트` : `${k}경기`;
 /* ---------- 진행 중 추가, 빼기 ---------- */
 // 팀을 나눈 뒤 새로 온 사람은 인원이 적은 팀(같으면 평균이 낮은 팀)에 넣는다
 function assignLate() {
-  const mate = p => data.settings.together.filter(two => two.includes(p.id)).map(two => byId(two.find(id => id !== p.id))).find(q => q?.team);
+  // 같은 편이나 꼭 만들 경기로 묶인 사람이 이미 팀에 있으면 그에 맞는 팀
+  const wish = p => {
+    const mates = [...data.settings.together, ...data.settings.fixed.flatMap(([a, b, c, d]) => [[a, b], [c, d]])].filter(two => two.includes(p.id)).map(two => byId(two.find(id => id !== p.id))).find(q => q?.team);
+    const foe = data.settings.fixed.filter(f => f.includes(p.id)).flatMap(f => f.indexOf(p.id) < 2 ? f.slice(2) : f.slice(0, 2)).map(byId).find(q => q?.team);
+    return mates?.team || (foe && (foe.team === 'blue' ? 'white' : 'blue'));
+  };
   for (const p of newcomers().filter(p => p.level).sort((a, b) => Engine.value(b) - Engine.value(a))) {
     const [b, w] = SIDES.map(t => members(t).filter(q => q.level));
-    p.team = mate(p) ? mate(p).team : b.length !== w.length ? (b.length < w.length ? 'blue' : 'white')
-      : Engine.avg(b, Engine.value) <= Engine.avg(w, Engine.value) ? 'blue' : 'white';
+    p.team = wish(p) || (b.length !== w.length ? (b.length < w.length ? 'blue' : 'white')
+      : Engine.avg(b, Engine.value) <= Engine.avg(w, Engine.value) ? 'blue' : 'white');
   }
 }
 function moveTeam(id, team) {
@@ -282,7 +287,18 @@ function renderMatch() {
   renderRounds(); renderScore(); renderNow(); settle(); syncGame();
 }
 const pickNames = () => data.players.filter(p => p.present).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-// 경기 설정의 운영진, 한 번은 같은 편으로 뛸 두 사람
+const fixText = ([a, b, c, d]) => `${nameOf(a)}, ${nameOf(b)} vs ${nameOf(c)}, ${nameOf(d)}`;
+// 꼭 만들 경기가 지금 어떤 상태인지
+function fixState(f, teams, todo) {
+  if (!todo.includes(f)) return ['대진에 나옴'];
+  const off = f.map(byId).filter(p => !p.present || p.out || !p.level), side = f.map(id => byId(id).team);
+  if (off.length) return [`보류: ${off.map(p => p.name + (!p.present ? ' 불참' : p.out ? ' 경기 제외' : ' 레벨 미정')).join(', ')}`];
+  if (teams && side.every(Boolean) && (side[0] !== side[1] || side[2] !== side[3] || side[0] === side[2])) return ['팀이 안 맞음', true];
+  const { set, max } = Engine.crew(data);
+  if (f.filter(id => set.has(id)).length > max) return ['보류: 쉴 운영진 없음'];
+  return ['다음 대진에 넣음'];
+}
+// 경기 설정의 운영진, 한 번은 같은 편으로 뛸 두 사람, 꼭 만들 경기
 function renderRules(teams) {
   const s = data.settings, tag = (text, fn) => { const b = button(text + '  ✕', '', fn); b.setAttribute('aria-label', text + ' 빼기'); return b; };
   $('staffList').replaceChildren(...s.staff.filter(byId).map(id => tag(nameOf(id) + (byId(id).present ? '' : ' (불참)'), () => { s.staff = s.staff.filter(x => x !== id); change('운영진 변경'); })));
@@ -290,8 +306,12 @@ function renderRules(teams) {
   const opts = (sel, first, list) => { const v = sel.value; sel.replaceChildren(new Option(first, ''), ...list.map(p => new Option(p.name, p.id))); sel.value = list.some(p => p.id === v) ? v : ''; };
   opts($('staffAdd'), '＋ 추가', pickNames().filter(p => !s.staff.includes(p.id)));
   opts($('duoA'), '첫 번째 사람', pickNames()); opts($('duoB'), '두 번째 사람', pickNames());
+  for (const [id, text] of [['fixA', '첫 번째 사람'], ['fixB', '두 번째 사람'], ['fixC', '상대 첫 번째'], ['fixD', '상대 두 번째']]) opts($(id), text, pickNames());
+  const todo = Engine.fixtures(data), wrong = s.fixed.filter(f => fixState(f, teams, todo)[1]);
+  $('fixList').replaceChildren(...s.fixed.map(f => tag(`${fixText(f)} (${fixState(f, teams, todo)[0]})`, () => { s.fixed = s.fixed.filter(x => x !== f); change('꼭 만들 경기 변경'); })));
   const apart = Engine.musts(data).filter(([a, b]) => byId(a).team && byId(b).team && byId(a).team !== byId(b).team);
-  $('duoWarn').textContent = teams && apart.length ? apart.map(two => `${two.map(nameOf).join(', ')} 님이 서로 다른 팀이라 같은 편으로 뛸 수 없습니다.`).join(' ') + ' 팀을 다시 나누거나 ⇄로 한 명을 옮기세요.' : '';
+  const trouble = [...apart.map(two => `${two.map(nameOf).join(', ')} 님이 서로 다른 팀이라 같은 편으로 뛸 수 없습니다.`), ...wrong.map(f => `'${fixText(f)}' 경기는 지금 팀으로는 만들 수 없습니다.`)];
+  $('duoWarn').textContent = teams && trouble.length ? trouble.join(' ') + ' 팀을 다시 나누거나 ⇄로 한 명을 옮기세요.' : '';
 }
 function renderLate() {
   const list = newcomers(), noLevel = list.filter(p => !p.level);
@@ -703,7 +723,7 @@ $('split').onclick = () => {
   const list = data.players.filter(p => p.present && !p.out && p.level);
   if (list.length < 4) return status((master ? '레벨' : '실력') + '이 정해진 참석자가 4명 이상 있어야 합니다.', true);
   if (data.rounds.length && !confirm('팀을 다시 나누면 지금까지의 대진과 점수가 모두 지워집니다. 계속할까요?')) return;
-  const t = Engine.splitTeams(list, data.settings.together);
+  const t = Engine.splitTeams(list, data.settings.together, data.settings.fixed);
   for (const p of data.players) p.team = t.blue.includes(p.id) ? 'blue' : t.white.includes(p.id) ? 'white' : null;
   data.rounds = []; data.settings.finale = data.settings.ended = false; picked = null; view = -1;
   change('팀 나누기');
@@ -734,7 +754,20 @@ for (const id of ['duoA', 'duoB']) $(id).onchange = () => {
   if (!two[0] || !two[1]) return;
   $('duoA').value = $('duoB').value = '';
   if (two[0] === two[1]) return status('서로 다른 두 사람을 골라주세요.', true);
+  if (Engine.clash([...s.together, two], s.fixed)) return status('이미 정한 같은 편이나 꼭 만들 경기와 어긋나 추가할 수 없습니다.', true);
   if (!s.together.some(x => Engine.key(...x) === Engine.key(...two))) { s.together.push(two); change('같은 편 조건 변경'); }
+};
+$('fixAdd').onclick = () => {
+  if (!data) return;
+  const boxes = ['fixA', 'fixB', 'fixC', 'fixD'].map($), f = boxes.map(b => b.value), s = data.settings, staff = s.staff.filter(byId), bad = text => { $('fixErr').textContent = text; };
+  if (f.some(id => !id)) return bad('네 사람을 모두 골라주세요.');
+  if (new Set(f).size < 4) return bad('서로 다른 네 사람을 골라주세요.');
+  if (s.fixed.some(x => Engine.matchKey(...x) === Engine.matchKey(...f))) return bad('이미 추가한 경기입니다.');
+  if (s.fixed.length >= 20) return bad('꼭 만들 경기는 20개까지 정할 수 있습니다.');
+  if (staff.length && staff.every(id => f.includes(id))) return bad('운영진이 모두 들어가는 경기는 만들 수 없습니다. 한 명은 쉬면서 진행을 맡아야 합니다.');
+  if (Engine.clash(s.together, [...s.fixed, f])) return bad('이미 정한 같은 편이나 꼭 만들 경기와 팀이 어긋나 추가할 수 없습니다.');
+  bad(''); for (const b of boxes) b.value = '';
+  s.fixed.push(f); change('꼭 만들 경기 변경');
 };
 $('courts').onchange = () => {
   if (!data) return;

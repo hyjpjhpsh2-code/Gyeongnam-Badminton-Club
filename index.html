@@ -217,6 +217,13 @@ dialog .hint { margin-bottom: 12px; }
 #records th.blue { box-shadow: inset 5px 0 var(--blue); padding-left: 12px; }
 #records th.white { box-shadow: inset 5px 0 var(--white); padding-left: 12px; }
 .num { width: 76px; text-align: center; }
+.fixRow { display: grid; grid-template-columns: 1fr 1fr auto 1fr 1fr; align-items: center; gap: 6px; width: 100%; }
+.fixRow .field { min-width: 0; width: 100%; }
+.fixRow .btn { grid-column: 1 / -1; justify-self: start; }
+#fixList .btn { white-space: normal; text-align: left; max-width: 100%; }
+#fixErr { width: 100%; margin: 0; }
+#fixErr:empty { display: none; }
+@media (max-width: 560px) { .fixRow { grid-template-columns: 1fr 1fr; } .fixRow b { grid-column: 1 / -1; text-align: center; } }
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }
 .seg .btn { padding: 8px 12px; }
 .seg [aria-pressed="true"] { border-color: var(--main); background: var(--hit); font-weight: 700; }
@@ -396,6 +403,10 @@ body:not(.basic) #plain { display: none; }
         <div class="setting mo"><label for="easy">왕초보 기준</label><select class="field" id="easy"></select><span class="hint">왕초보와 같은 경기에 들어가는 횟수를 최소로 줄이고 고르게 나눕니다. 다음에 뽑는 대진부터 적용됩니다.</span></div>
         <div class="setting"><label for="staffAdd">운영진</label><div id="staffList" class="seg"></div><select class="field" id="staffAdd"></select><span class="hint">참석한 운영진 중 한 명 이상은 늘 쉬면서 진행을 맡습니다.</span></div>
         <div class="setting mo"><label for="duoA">같은 편</label><div id="duoList" class="seg"></div><select class="field" id="duoA" aria-label="같은 편 첫 번째 사람"></select><select class="field" id="duoB" aria-label="같은 편 두 번째 사람"></select><span class="hint">같은 팀으로 나누고, 처음 뽑는 대진에서 한 편으로 묶어 한 번 이상 함께 뜁니다.</span></div>
+        <div class="setting mo" id="fixBox"><label for="fixA">꼭 만들 경기</label><div id="fixList" class="seg"></div>
+          <div class="fixRow"><select class="field" id="fixA" aria-label="한쪽 첫 번째 사람"></select><select class="field" id="fixB" aria-label="한쪽 두 번째 사람"></select><b>vs</b><select class="field" id="fixC" aria-label="상대 첫 번째 사람"></select><select class="field" id="fixD" aria-label="상대 두 번째 사람"></select><button class="btn" type="button" id="fixAdd">경기 추가</button></div>
+          <p class="alert" id="fixErr" role="alert"></p>
+          <span class="hint">팀을 나눌 때 두 사람씩 청백으로 갈라놓고, 처음 뽑는 대진에 넣습니다. 한 번 나온 뒤에는 원래 규칙대로 짭니다.</span></div>
         <div class="setting"><label class="check"><input type="checkbox" id="fx">팀 배정 연출 보기</label></div>
         <button class="btn main" type="button" id="split">청백 팀 나누기</button>
         <button class="btn warn" type="button" id="reset" hidden>팀, 대진 초기화</button>
@@ -529,9 +540,9 @@ body:not(.basic) #plain { display: none; }
   <button class="btn main" type="button" id="guideClose">닫기</button>
 </dialog>
 
-<script src="engine.js?v=92e58447"></script>
+<script src="engine.js?v=eabe346c"></script>
 <script src="fx.js?v=ef84c382"></script>
-<script src="shared.js?v=2667aedb"></script>
+<script src="shared.js?v=3cdfdd2e"></script>
 <script src="cloud.js?v=546b9e0b" data-role="main"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -750,6 +761,7 @@ function undo() {
   data.levels = old.levels; data.pairs = old.pairs;
   const gone = data.players.filter(p => !keep.has(p.id)).map(p => p.id);
   data.settings.staff = data.settings.staff.filter(id => !gone.includes(id)); data.settings.together = data.settings.together.filter(two => !two.some(id => gone.includes(id)));
+  data.settings.fixed = data.settings.fixed.filter(f => !f.some(id => gone.includes(id)));
   data.players = old.players.map(p => ({ ...p, team: byId(p.id)?.team ?? null, out: byId(p.id)?.out ?? false }));
   base = snap(); change();
 }
@@ -981,7 +993,7 @@ $('edDelete').onclick = () => {
   if (!confirm(`${editing.name} 님을 명단에서 완전히 삭제할까요?\n당일 불참이면 삭제 대신 불참으로 바꾸면 됩니다.`)) return;
   data.players = data.players.filter(p => p !== editing);
   data.pairs = data.pairs.filter(x => x.a !== editing.id && x.b !== editing.id);
-  data.settings.staff = data.settings.staff.filter(id => id !== editing.id); data.settings.together = data.settings.together.filter(two => !two.includes(editing.id));
+  data.settings.staff = data.settings.staff.filter(id => id !== editing.id); data.settings.together = data.settings.together.filter(two => !two.includes(editing.id)); data.settings.fixed = data.settings.fixed.filter(f => !f.includes(editing.id));
   $('edit').close(); change();
 };
 document.addEventListener('click', e => {
@@ -1044,6 +1056,6 @@ function endDrag(e, drop) {
 window.addEventListener('pointerup', e => endDrag(e, true));
 window.addEventListener('pointercancel', e => endDrag(e, false));
 </script>
-<script src="match.js?v=10452e44"></script>
+<script src="match.js?v=d27bb5dd"></script>
 </body>
 </html>

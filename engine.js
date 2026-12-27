@@ -18,14 +18,34 @@ const Engine = (() => {
     return 0.7 * Math.max(x, y) + 0.3 * Math.min(x, y) + bonus;
   }
 
+  // 두 사람이 같은 팀이어야 하는지(참), 상대 팀이어야 하는지(거짓)를 [사람, 사람, 같은 팀] 목록으로 만든다
+  const sideLinks = (together, fixed) => [...together.map(([a, b]) => [a, b, true]), ...fixed.flatMap(([a, b, c, d]) => [[a, b, true], [c, d, true], [a, c, false], [a, d, false], [b, c, false], [b, d, false]])];
+  // 조건끼리 어긋나 어떻게 나눠도 지킬 수 없으면 참
+  function clash(together, fixed) {
+    const links = sideLinks(together, fixed), side = new Map();
+    for (const [start] of links) {
+      if (side.has(start)) continue;
+      side.set(start, true);
+      for (const list = [start]; list.length;) {
+        const p = list.pop();
+        for (const [a, b, same] of links) {
+          if (a !== p && b !== p) continue;
+          const q = a === p ? b : a, want = side.get(p) === same;
+          if (!side.has(q)) { side.set(q, want); list.push(q); } else if (side.get(q) !== want) return true;
+        }
+      }
+    }
+    return false;
+  }
+
   // 인원을 반으로 나누고 종합, 전위, 후위 평균과 실력 분포가 비슷해지도록 맞바꾼다
-  // together: 같은 팀이어야 하는 두 사람 목록
-  function splitTeams(players, together = []) {
+  // together: 같은 팀이어야 하는 두 사람 목록, fixed: 꼭 만들 경기 [a, b, c, d] 목록 (a, b 대 c, d)
+  function splitTeams(players, together = [], fixed = []) {
     const half = Math.floor(players.length / 2) + (players.length % 2 && Math.random() < 0.5 ? 1 : 0);
     const mean = avg(players, value);
     const spread = p => (value(p) - mean) ** 2;
-    const duos = together.map(two => two.map(id => players.find(p => p.id === id))).filter(two => two.every(Boolean));
-    const cost = (a, b) => 100 * duos.filter(([x, y]) => a.includes(x) !== a.includes(y)).length + 4 * Math.abs(avg(a, value) - avg(b, value)) + Math.abs(avg(a, front) - avg(b, front))
+    const links = sideLinks(together, fixed).map(([x, y, same]) => [players.find(p => p.id === x), players.find(p => p.id === y), same]).filter(([x, y]) => x && y);
+    const cost = (a, b) => 100 * links.filter(([x, y, same]) => (a.includes(x) === a.includes(y)) !== same).length + 4 * Math.abs(avg(a, value) - avg(b, value)) + Math.abs(avg(a, front) - avg(b, front))
       + Math.abs(avg(a, back) - avg(b, back)) + 0.3 * Math.abs(avg(a, spread) - avg(b, spread));
     const found = [];
     for (let t = 0; t < 25; t++) {
@@ -91,8 +111,20 @@ const Engine = (() => {
     const { partner } = history(rounds);
     return (d.settings.together || []).filter(([a, b]) => !partner[key(a, b)] && [a, b].every(id => d.players.some(p => p.id === id)));
   }
+  // 꼭 만들 경기 가운데 아직 대진에 없는 것. 청백은 가리지 않는다
+  const matchKey = (a, b, c, d) => { const x = key(a, b), y = key(c, d); return x < y ? x + '/' + y : y + '/' + x; };
+  function fixtures(d, rounds = d.rounds) {
+    const seen = new Set(rounds.flatMap(r => r.matches.map(m => matchKey(...m.blue, ...m.white))));
+    return (d.settings.fixed || []).filter(f => !seen.has(matchKey(...f)));
+  }
+  // 네 사람이 모두 뛸 수 있고 두 명씩 서로 다른 팀이면 청팀을 앞에 둔 네 사람을, 아니면 null을 돌려준다
+  function seat(players, four) {
+    const [a, b, c, d] = four.map(id => players.find(p => p.id === id));
+    if (!a || !b || !c || !d || a.team !== b.team || c.team !== d.team || a.team === c.team) return null;
+    return a.team === 'blue' ? [a, b, c, d] : [c, d, a, b];
+  }
   // 대진을 짤 때 넘기는 조건. keep: 같은 라운드에 그대로 두는 경기, live: 지금 코트에 있는 경기
-  const plan = (d, rounds, keep = [], live = playing(d.rounds).map(x => x.m)) => ({ staff: crew(d), musts: musts(d, [...rounds, { matches: keep }]), keep, live });
+  const plan = (d, rounds, keep = [], live = playing(d.rounds).map(x => x.m)) => ({ staff: crew(d), musts: musts(d, [...rounds, { matches: keep }]), fixed: fixtures(d, [...rounds, { matches: keep }]), keep, live });
 
   // 네 사람을 한 코트에 넣었을 때의 나쁨 점수: 전력 차, 파트너 반복, 상대 반복, 파트너끼리 실력 차, 왕초보와 뛰는 부담
   function judge(pairs, h, { easy, count }, must = []) {
@@ -114,10 +146,26 @@ const Engine = (() => {
     };
   }
 
-  // 한 라운드를 짠다. 적게 뛴 사람, 직전 라운드에 쉰 사람 순으로 넣는다
+  // 한 라운드를 짠다. 아직 안 나온 '꼭 만들 경기'를 먼저 넣고 나머지 코트를 채운다. 한 사람은 한 라운드에 한 번만 뛰므로 겹치면 다음 라운드로 미룬다
+  function drawRound(players, pairs, rounds, courts, cared, { fixed = [], ...plan } = {}) {
+    const { staff, keep = [], live = [] } = plan, picked = [], used = new Set();
+    for (const f of fixed) {
+      const four = picked.length < courts && !f.some(id => used.has(id)) && seat(players, f);
+      if (!four) continue;
+      const m = newMatch(...four);
+      if (staffIn(staff.set, [...keep, ...picked, m]) > staff.max) continue;
+      picked.push(m); f.forEach(id => used.add(id));
+    }
+    if (!picked.length) return fill(players, pairs, rounds, courts, cared, plan);
+    const rest = picked.length < courts ? fill(players.filter(p => !used.has(p.id)), pairs, rounds, courts - picked.length, cared, { ...plan, keep: [...keep, ...picked] }) : [];
+    // 네 명이 모두 비어 있는 경기를 앞에 둬 빈 코트에 바로 들어가게 한다
+    const busy = new Set(live.flatMap(m => [...m.blue, ...m.white])), free = m => ![...m.blue, ...m.white].some(id => busy.has(id));
+    return [...picked.filter(free), ...rest, ...picked.filter(m => !free(m))];
+  }
+  // 조건에 맞춰 코트를 채운다. 적게 뛴 사람, 직전 라운드에 쉰 사람 순으로 넣는다
   // 앞 라운드가 진행 중이면(live) 첫 경기는 지금 비어 있는 사람끼리 짜서 빈 코트에 바로 들어가게 한다
   const WAIT = 5; // 네 사람이 서로 다른 코트에서 올수록 오래 기다리므로, 코트 하나가 늘 때마다 더하는 부담
-  function drawRound(players, pairs, rounds, courts, cared, { staff = { set: new Set(), max: Infinity }, musts = [], keep = [], live = [] } = {}) {
+  function fill(players, pairs, rounds, courts, cared, { staff = { set: new Set(), max: Infinity }, musts = [], keep = [], live = [] } = {}) {
     const teams = ['blue', 'white'].map(t => players.filter(p => p.team === t));
     const h = history(rounds), four = judge(pairs, h, cared, musts), first = firsts(rounds), crewOf = list => list.filter(p => staff.set.has(p.id)).length;
     const last = new Set((rounds.at(-1)?.matches || []).flatMap(m => [...m.blue, ...m.white]));
@@ -173,7 +221,7 @@ const Engine = (() => {
   });
 
   // 한 경기만 다시 짠다. players: 이 경기에 들어갈 수 있는 사람, avoid: 피할 직전 구성
-  function drawOne(players, pairs, rounds, cared, avoid = null, { staff = { set: new Set(), max: Infinity }, musts = [], keep = [], live = [] } = {}) {
+  function drawOne(players, pairs, rounds, cared, avoid = null, { staff = { set: new Set(), max: Infinity }, musts = [], fixed = [], keep = [], live = [] } = {}) {
     const h = history(rounds), four = judge(pairs, h, cared, musts), first = firsts(rounds), g = p => h.games[p.id] || 0;
     const [B, W] = ['blue', 'white'].map(t => {
       const team = players.filter(p => p.team === t), min = Math.min(...team.map(g)), list = [];
@@ -184,6 +232,10 @@ const Engine = (() => {
     });
     const old = avoid && key(...avoid.blue) + '/' + key(...avoid.white);
     const max = staff.max - Math.max(staffIn(staff.set, keep), staffIn(staff.set, live)), crewOf = x => staff.set.has(x.a.id) + staff.set.has(x.b.id);
+    for (const f of fixed) {
+      const four = seat(players, f), m = four && newMatch(...four);
+      if (m && staffIn(staff.set, [m]) <= max && !(avoid && matchKey(...f) === matchKey(...avoid.blue, ...avoid.white))) return m;
+    }
     let best = null;
     for (const x of B) for (const y of W) {
       if (crewOf(x) + crewOf(y) > max) continue;
@@ -258,10 +310,10 @@ const Engine = (() => {
   const STAFF = ['p12', 'p3', 'p17', 'p19'];
   function upgrade(d) {
     const has = id => d.players.some(p => p.id === id), s = d.settings;
-    s.staff ??= STAFF.filter(has); s.together ??= []; s.ended ??= false;
+    s.staff ??= STAFF.filter(has); s.together ??= []; s.fixed ??= []; s.ended ??= false;
     for (const r of d.rounds) for (const m of r.matches) m.on ??= false;
     return d;
   }
-  return { crew, crewShort, musts, plan, upgrade, front, back, value, avg, key, pairPower, splitTeams, history, care, drawRound, drawOne, scored, playing, queue, onCourts, ready, misplaced, freeCourts, waiting, resting, totals, records, honors, firsts };
+  return { crew, crewShort, musts, fixtures, matchKey, clash, plan, upgrade, front, back, value, avg, key, pairPower, splitTeams, history, care, drawRound, drawOne, scored, playing, queue, onCourts, ready, misplaced, freeCourts, waiting, resting, totals, records, honors, firsts };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

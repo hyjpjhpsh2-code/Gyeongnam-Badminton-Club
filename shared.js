@@ -12,9 +12,9 @@ function clean(body) {
     levels.push({ name: l.name.trim(), meaning: l.meaning.trim(), easy: l.easy });
   }
   if (!int(body.settings.target, 5, 50) || !int(body.settings.courts, 1, 12)) return '내기 점수나 코트 수가 올바르지 않습니다.';
-  const { target, courts, fx, recordsPublic, finale, ended, staff, together } = body.settings;
+  const { target, courts, fx, recordsPublic, finale, ended, staff, together, fixed } = body.settings;
   const bool = v => typeof v === 'boolean';
-  if (![fx, recordsPublic, finale, ended].every(bool) || !Array.isArray(staff) || !Array.isArray(together)) return '페이지가 예전 버전입니다. 새로고침하세요.';
+  if (![fx, recordsPublic, finale, ended].every(bool) || !Array.isArray(staff) || !Array.isArray(together) || !Array.isArray(fixed)) return '페이지가 예전 버전입니다. 새로고침하세요.';
   const settings = { target, courts, fx, recordsPublic, finale, ended };
   if (body.players.length > 300) return '인원이 너무 많습니다.';
   const ids = new Set(), names = new Set(), players = [];
@@ -33,6 +33,7 @@ function clean(body) {
   }
   settings.staff = [...new Set(staff.filter(id => ids.has(id)))];
   settings.together = together.filter(x => Array.isArray(x) && x.length === 2 && x[0] !== x[1] && x.every(id => ids.has(id))).slice(0, 50).map(x => [...x]);
+  settings.fixed = fixed.filter(x => Array.isArray(x) && x.length === 4 && new Set(x).size === 4 && x.every(id => ids.has(id))).slice(0, 20).map(x => [...x]);
   const seen = new Set(), pairs = [];
   for (const c of body.pairs) {
     const key = [c?.a, c?.b].sort().join('|');
@@ -77,11 +78,11 @@ function boardView(d) {
   };
 }
 
-// 누구나 읽는 자료. 레벨, 전후위 조정, 궁합, 같은 편 조건, 왕초보 기준, 불참자와 제외 표시를 뺀다. names: 참석자 이름(가나다순)
+// 누구나 읽는 자료. 레벨, 전후위 조정, 궁합, 같은 편 조건, 꼭 만들 경기, 왕초보 기준, 불참자와 제외 표시를 뺀다. names: 참석자 이름(가나다순)
 function openView(d) {
   const used = new Set(d.rounds.flatMap(r => r.matches.flatMap(m => [...m.blue, ...m.white]))), on = p => p.present && !p.out;
   return {
-    event: d.event, settings: { ...d.settings, together: [] }, levels: [{ name: '', meaning: '', easy: false }], pairs: [],
+    event: d.event, settings: { ...d.settings, together: [], fixed: [] }, levels: [{ name: '', meaning: '', easy: false }], pairs: [],
     names: d.players.filter(p => p.present).map(p => p.name).sort((a, b) => a.localeCompare(b, 'ko')),
     players: d.players.filter(p => used.has(p.id) || (on(p) && p.team && p.level)).map(p => ({ id: p.id, name: p.name, level: 1, front: 0, back: 0, team: p.team, present: on(p), out: false, extra: false })),
     rounds: d.rounds.map(r => ({ target: r.target, pulled: r.pulled.filter(id => used.has(id)), matches: r.matches.map(m => ({ ...m, score: [null, null] })) }))
