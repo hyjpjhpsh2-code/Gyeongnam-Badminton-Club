@@ -155,7 +155,7 @@ const Cloud = (() => {
     const top = document.getElementById('cloudTop'), b = (text, fn, cls = '') => { const x = make('button', { type: 'button', className: 'btn ' + cls, textContent: text }); x.onclick = fn; return x; };
     if (guest) return top.append(b('로그인', login));
     top.append(b('로그아웃', () => { localStorage.removeItem(KEY); location.reload(); }));
-    document.querySelector('main').append(make('div', { className: 'acts', id: 'cloudMenu' }, b('백업 내려받기', () => {
+    document.querySelector('main').append(make('div', { className: 'acts mo', id: 'cloudMenu' }, b('백업 내려받기', () => {
       const a = make('a', { href: URL.createObjectURL(new Blob([JSON.stringify(current(), null, 2) + '\n'], { type: 'application/json' })), download: 'roster.json' });
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }), b('비밀번호 변경', changePassword)));

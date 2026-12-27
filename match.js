@@ -198,8 +198,8 @@ function comeBack(id) {
 }
 function openMan(id) {
   const p = byId(id), games = Engine.history(data.rounds).games[id] || 0, cared = Engine.care(data);
-  $('manTitle').textContent = p.name;
-  $('manInfo').textContent = `${TEAM[p.team]}, ${p.level ? '레벨 ' + p.level : '레벨 미정'}, ${games}경기${cared.easy.has(id) ? ', 왕초보' : `, 왕초보와 ${cared.count[id] || 0}경기`}`;
+  $('manTitle').textContent = p.name; $('manEdit').textContent = master ? '이름, 레벨 수정' : '이름 수정, 불참';
+  $('manInfo').textContent = !master ? `${TEAM[p.team]}, ${games}경기` : `${TEAM[p.team]}, ${p.level ? '레벨 ' + p.level : '레벨 미정'}, ${games}경기${cared.easy.has(id) ? ', 왕초보' : `, 왕초보와 ${cared.count[id] || 0}경기`}`;
   $('manMove').textContent = `${TEAM[p.team === 'blue' ? 'white' : 'blue']}으로 옮기기`;
   const go = fn => () => { $('man').close(); fn(); };
   const seat = seatOf(id);
@@ -252,7 +252,7 @@ function renderMatch() {
   $('split').classList.toggle('main', !teams);
   $('reset').hidden = !teams && !data.rounds.length;
   const outs = data.players.filter(p => p.present && p.out);
-  $('teamWarn').textContent = [['레벨 미정이라 팀과 대진에서 빠지는 사람', noLevel], ['경기에서 제외한 사람', outs]].filter(x => x[1].length).map(([t, l]) => `${t}: ${l.map(p => p.name).join(', ')}`).join('. ');
+  $('teamWarn').textContent = [[(master ? '레벨' : '실력') + ' 미정이라 팀과 대진에서 빠지는 사람', noLevel], ['경기에서 제외한 사람', outs]].filter(x => x[1].length).map(([t, l]) => `${t}: ${l.map(p => p.name).join(', ')}`).join('. ');
   $('teamBox').hidden = $('roundBox').hidden = !teams;
   $('undoMatch').hidden = $('undoMatch2').hidden = !mundos.length;
   $('undoMatch2').hidden ||= teams; // 팀이 없을 때만 설정 쪽에 보인다
@@ -307,13 +307,14 @@ function renderLate() {
   $('lateBadge').textContent = list.length;
   $('lateBadge').setAttribute('aria-label', `배치를 기다리는 추가자 ${list.length}명`);
   $('lateTitle').textContent = `추가자 명단 ${list.length}명`;
-  $('lateHint').textContent = noLevel.length ? '레벨 미정인 사람은 이름을 눌러 레벨을 정해야 배치됩니다.' : '인원과 실력이 맞는 팀에 자동으로 넣고 대진까지 짭니다.';
+  $('lateHint').textContent = noLevel.length ? `${master ? '레벨' : '실력'} 미정인 사람은 이름을 눌러 ${master ? '레벨을' : '실력을'} 정해야 배치됩니다.` : '인원과 실력이 맞는 팀에 자동으로 넣고 대진까지 짭니다.';
   $('place').disabled = noLevel.length === list.length;
   $('lateList').replaceChildren(...list.map(p => {
     const c = el('div', 'chip'); c.dataset.id = p.id;
     const g = el('span', 'grip', '⠿'); g.setAttribute('aria-hidden', 'true');
     const n = el('button', 'name', p.name); n.type = 'button';
-    c.append(g, n, el('span', 'tag none', p.level ? 'Lv.' + p.level : '레벨 미정'));
+    c.append(g, n);
+    if (master || !p.level) c.append(el('span', 'tag none', p.level ? 'Lv.' + p.level : master ? '레벨 미정' : '실력 미정'));
     return c;
   }));
   const gone = data.players.filter(p => p.out || (!p.present && p.team));
@@ -692,7 +693,7 @@ $('allTwice').onclick = () => {
 $('split').onclick = () => {
   if (!data) return;
   const list = data.players.filter(p => p.present && !p.out && p.level);
-  if (list.length < 4) return status('레벨이 정해진 참석자가 4명 이상 있어야 합니다.', true);
+  if (list.length < 4) return status((master ? '레벨' : '실력') + '이 정해진 참석자가 4명 이상 있어야 합니다.', true);
   if (data.rounds.length && !confirm('팀을 다시 나누면 지금까지의 대진과 점수가 모두 지워집니다. 계속할까요?')) return;
   const t = Engine.splitTeams(list, data.settings.together);
   for (const p of data.players) p.team = t.blue.includes(p.id) ? 'blue' : t.white.includes(p.id) ? 'white' : null;
@@ -702,7 +703,7 @@ $('split').onclick = () => {
 };
 // 팀, 대진, 점수, 경기 제외를 모두 비운다. 명단, 레벨, 참석 여부, 경기 설정은 그대로 둔다
 $('reset').onclick = () => {
-  if (!data || !confirm('팀, 대진, 점수를 모두 지우고 처음 상태로 돌아갈까요?\n명단, 레벨, 참석 여부는 그대로 남습니다.')) return;
+  if (!data || !confirm('팀, 대진, 점수를 모두 지우고 처음 상태로 돌아갈까요?\n명단과 참석 여부는 그대로 남습니다.')) return;
   for (const p of data.players) { p.team = null; p.out = false; }
   data.rounds = []; data.settings.finale = data.settings.ended = false; picked = null; view = null;
   $('setup').open = true;

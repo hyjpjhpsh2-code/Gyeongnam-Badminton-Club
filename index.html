@@ -308,6 +308,14 @@ button.who:hover { background: var(--hit); }
   .pair .who { font-size: 14px; }
   #slides .mid, #slides .mid .btn { width: 60px; min-width: 60px; }
 }
+/* 평소에는 레벨과 같은 편 조건을 숨긴다. 제목을 다섯 번 누르면 basic이 빠지며 보인다 */
+.basic .mo { display: none !important; }
+body:not(.basic) #plain { display: none; }
+#title { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+#plain h2 { margin: 16px 0 8px; }
+.names { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.names .btn { padding: 8px 4px; }
+.names small { display: block; color: var(--warn); }
 #cloudSheet { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 20px; background: var(--bg); overflow: auto; }
 #cloudSheet > div { width: min(100%, 360px); display: grid; gap: 14px; }
 #cloudSheet form { display: grid; gap: 12px; }
@@ -327,11 +335,11 @@ button.who:hover { background: var(--hit); }
 .guest #teamBox[hidden] ~ #guestNote { display: block; padding: 40px 0; text-align: center; }
 </style>
 </head>
-<body>
+<body class="basic">
 <main>
   <div class="top"><h1 id="title">참석 명단</h1><div id="status" role="status">불러오는 중</div><div id="cloudTop"></div></div>
   <p id="counts"></p>
-  <nav class="tabs"><a href="#roster">명단, 레벨</a><a href="#match">팀, 대진<span class="badge" id="lateBadge" hidden></span></a></nav>
+  <nav class="tabs"><a href="#roster">명단<span class="mo">, 레벨</span></a><a href="#match">팀, 대진<span class="badge" id="lateBadge" hidden></span></a></nav>
 
   <div id="viewRoster">
   <form id="add">
@@ -339,14 +347,15 @@ button.who:hover { background: var(--hit); }
     <select class="field" id="addLevel" aria-label="레벨"></select>
     <button class="btn main">참석자 추가</button>
   </form>
-  <p class="hint">왼쪽 레벨 숫자를 누르면 그 레벨 전원이, 위아래로 훑으면 여러 레벨이 한꺼번에 선택됩니다. 선택한 사람들은 아래 버튼으로 함께 올리고 내립니다.<br>한 명만 옮길 때는 이름을 끌고, 고칠 때는 이름을 누르세요. 휴대폰에서는 ⠿ 부분을 잡고 끄세요.</p>
+  <p class="hint mo">왼쪽 레벨 숫자를 누르면 그 레벨 전원이, 위아래로 훑으면 여러 레벨이 한꺼번에 선택됩니다. 선택한 사람들은 아래 버튼으로 함께 올리고 내립니다.<br>한 명만 옮길 때는 이름을 끌고, 고칠 때는 이름을 누르세요. 휴대폰에서는 ⠿ 부분을 잡고 끄세요.</p>
   <div class="tools">
-    <button class="btn" type="button" id="pickMany">여러 명 골라 선택</button>
-    <button class="btn" type="button" id="guideOpen">레벨 기준 보기</button>
+    <button class="btn mo" type="button" id="pickMany">여러 명 골라 선택</button>
+    <button class="btn mo" type="button" id="guideOpen">레벨 기준 보기</button>
     <button class="btn" type="button" id="undo" disabled>되돌리기</button>
   </div>
-  <div id="board"></div>
-  <div id="dock">
+  <div id="plain"><p class="hint">이름을 누르면 이름을 고치거나 불참으로 바꾸거나 삭제할 수 있습니다.</p><h2 id="hereTitle"></h2><div class="names" id="hereList"></div><h2 id="awayTitle"></h2><div class="names" id="awayList"></div></div>
+  <div id="board" class="mo"></div>
+  <div id="dock" class="mo">
     <section id="bar" aria-label="선택한 사람 옮기기" hidden>
       <div class="info">
         <strong id="barText" role="status"></strong>
@@ -360,14 +369,14 @@ button.who:hover { background: var(--hit); }
     <section id="absent" class="zone" data-zone="absent" aria-label="불참"></section>
   </div>
 
-  <h2>궁합</h2>
-  <form id="pairForm">
+  <h2 class="mo">궁합</h2>
+  <form id="pairForm" class="mo">
     <select class="field" id="pairA" aria-label="첫 번째 회원"></select>
     <select class="field" id="pairB" aria-label="두 번째 회원"></select>
     <select class="field" id="pairBonus" aria-label="보정"><option value="1">잘 맞음 +1</option><option value="-1">안 맞음 -1</option></select>
     <button class="btn">궁합 추가</button>
   </form>
-  <ul id="pairs"></ul>
+  <ul id="pairs" class="mo"></ul>
   </div>
 
   <section id="viewPeople" aria-labelledby="peopleTitle" hidden><h2 id="peopleTitle"></h2><ul id="peopleList"></ul></section>
@@ -378,9 +387,9 @@ button.who:hover { background: var(--hit); }
       <div>
         <div class="setting"><label>몇 점 내기</label><div id="presets" class="seg"></div></div>
         <div class="setting"><label for="courts">사용할 코트</label><input class="field num" id="courts" type="number" min="1" max="12" inputmode="numeric"><span class="hint">면</span></div>
-        <div class="setting"><label for="easy">왕초보 기준</label><select class="field" id="easy"></select><span class="hint">왕초보와 같은 경기에 들어가는 횟수를 최소로 줄이고 고르게 나눕니다. 다음에 뽑는 대진부터 적용됩니다.</span></div>
+        <div class="setting mo"><label for="easy">왕초보 기준</label><select class="field" id="easy"></select><span class="hint">왕초보와 같은 경기에 들어가는 횟수를 최소로 줄이고 고르게 나눕니다. 다음에 뽑는 대진부터 적용됩니다.</span></div>
         <div class="setting"><label for="staffAdd">운영진</label><div id="staffList" class="seg"></div><select class="field" id="staffAdd"></select><span class="hint">참석한 운영진 중 한 명 이상은 늘 쉬면서 진행을 맡습니다.</span></div>
-        <div class="setting"><label for="duoA">같은 편</label><div id="duoList" class="seg"></div><select class="field" id="duoA" aria-label="같은 편 첫 번째 사람"></select><select class="field" id="duoB" aria-label="같은 편 두 번째 사람"></select><span class="hint">같은 팀으로 나누고, 처음 뽑는 대진에서 한 편으로 묶어 한 번 이상 함께 뜁니다.</span></div>
+        <div class="setting mo"><label for="duoA">같은 편</label><div id="duoList" class="seg"></div><select class="field" id="duoA" aria-label="같은 편 첫 번째 사람"></select><select class="field" id="duoB" aria-label="같은 편 두 번째 사람"></select><span class="hint">같은 팀으로 나누고, 처음 뽑는 대진에서 한 편으로 묶어 한 번 이상 함께 뜁니다.</span></div>
         <div class="setting"><label class="check"><input type="checkbox" id="fx">추첨, 팀 배정 연출 보기</label></div>
         <button class="btn main" type="button" id="split">청백 팀 나누기</button>
         <button class="btn warn" type="button" id="reset" hidden>팀, 대진 초기화</button>
@@ -395,12 +404,12 @@ button.who:hover { background: var(--hit); }
         <div class="chips" id="lateList"></div>
         <button class="btn main" type="button" id="place">팀에 배치하기</button>
       </section>
-      <div class="bar"><h2>팀</h2><button class="btn" type="button" id="power">전력 보기</button></div>
+      <div class="bar"><h2>팀</h2><button class="btn mo" type="button" id="power">전력 보기</button></div>
       <div id="teams"></div>
-      <p class="hint" id="balance"></p>
-      <p class="hint" id="careInfo"></p>
+      <p class="hint mo" id="balance"></p>
+      <p class="hint mo" id="careInfo"></p>
       <p class="alert" id="uneven"></p>
-      <p class="alert" id="duoWarn"></p>
+      <p class="alert mo" id="duoWarn"></p>
     </div>
     <div id="roundBox" hidden>
       <div class="bar"><h2>점수</h2><a class="btn" href="board.html" target="_blank" rel="noopener">현황판 열기</a></div>
@@ -456,8 +465,8 @@ button.who:hover { background: var(--hit); }
   <form id="editForm">
     <h2 id="editTitle">회원 수정</h2>
     <label>이름<input class="field" id="edName" maxlength="20" autocomplete="off" required></label>
-    <label>레벨<select class="field" id="edLevel" aria-describedby="edMeaning"></select></label>
-    <p class="hint" id="edMeaning"></p>
+    <label id="edLevelBox"><span id="edLevelName">레벨</span><select class="field" id="edLevel" aria-describedby="edMeaning"></select></label>
+    <p class="hint mo" id="edMeaning"></p>
     <p id="err" role="alert"></p>
     <div class="acts">
       <button class="btn main grow">저장</button>
@@ -513,10 +522,10 @@ button.who:hover { background: var(--hit); }
   <button class="btn main" type="button" id="guideClose">닫기</button>
 </dialog>
 
-<script src="engine.js?v=90f52e6d"></script>
+<script src="engine.js?v=92e58447"></script>
 <script src="fx.js?v=1a742087"></script>
 <script src="shared.js?v=2667aedb"></script>
-<script src="cloud.js?v=06b1b2b3" data-role="main"></script>
+<script src="cloud.js?v=546b9e0b" data-role="main"></script>
 <script>
 const $ = id => document.getElementById(id);
 const gradeOf = l => data.levels[l - 1]?.name || '';
@@ -525,6 +534,9 @@ const levelsDown = () => data.levels.map((_, i) => data.levels.length - i); // �
 const SPOT = { front: '전위', back: '후위' };
 let data = null, editing = null, drag = null, justDragged = false;
 let dirty = false, saving = false;
+let master = false; // 제목을 다섯 번 누르면 참. 레벨과 같은 편 조건을 보고 고칠 수 있다. 새로고침하면 다시 숨긴다
+// 레벨을 모르는 운영진이 고르는 대략의 실력. 레벨 단계 수에 맞춰 레벨로 바꾼다
+const rough = () => [['초보', .3], ['보통', .6], ['잘함', .8]].map(([t, k]) => [String(Math.max(1, Math.round(data.levels.length * k))), t]);
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -613,11 +625,19 @@ function render() {
   const here = data.players.filter(p => p.present), away = data.players.filter(p => !p.present);
   $('title').textContent = data.event;
   const c = $('counts'); c.replaceChildren();
-  for (const [t, n] of [['참석', here.length], ['불참', away.length], ['레벨 미정', here.filter(p => !p.level).length]])
+  for (const [t, n] of [['참석', here.length], ['불참', away.length], [master ? '레벨 미정' : '실력 미정', here.filter(p => !p.level).length]])
     c.append(t + ' ', el('b', '', n), '명', el('span', 'gap'));
 
-  const levels = [['', '레벨 미정'], ...levelsDown().map(l => [String(l), l + (gradeOf(l) && ` (${gradeOf(l)})`)])];
+  const levels = master ? [['', '레벨 미정'], ...levelsDown().map(l => [String(l), l + (gradeOf(l) && ` (${gradeOf(l)})`)])] : [['', '실력 선택'], ...rough()];
+  $('addLevel').required = !master; $('addLevel').setAttribute('aria-label', master ? '레벨' : '실력');
   fill($('addLevel'), levels); fill($('edLevel'), levels);
+  const byName = list => [...list].sort((a, b) => a.name.localeCompare(b.name, 'ko')).map(p => {
+    const b = el('button', 'btn', p.name); b.type = 'button'; b.onclick = () => openEdit(p.id);
+    if (!p.level) b.append(el('small', '', '실력 미정')); else if (p.present && p.out) b.append(el('small', '', '경기 제외'));
+    return b;
+  });
+  $('hereTitle').textContent = `참석 ${here.length}명`; $('hereList').replaceChildren(...byName(here));
+  $('awayTitle').textContent = `불참 ${away.length}명`; $('awayList').replaceChildren(...byName(away));
   $('board').replaceChildren(...[null, ...levelsDown()].map(l => {
     const row = el('div', 'row zone'); row.dataset.zone = l ?? 'none';
     const label = el('button', 'label');
@@ -654,6 +674,19 @@ function render() {
   renderMatch();
 }
 
+/* ---------- 제목을 다섯 번 누르면 전체 보기 ---------- */
+let taps = 0, lastTap = 0;
+$('title').onclick = () => {
+  const now = Date.now();
+  taps = now - lastTap < 800 ? taps + 1 : 1; lastTap = now;
+  if (taps < 5 || !data || VIEW_ONLY) return;
+  taps = 0; master = !master;
+  if (!master) { showPower = false; clearSel(); }
+  document.body.classList.toggle('basic', !master);
+  render();
+  toast(master ? '레벨과 같은 편 조건을 보여줍니다. 제목을 다시 다섯 번 누르거나 새로고침하면 숨겨집니다.' : '레벨과 같은 편 조건을 숨겼습니다.');
+};
+
 /* ---------- 여러 명 선택, 함께 옮기기 ---------- */
 let selecting = false, sweep = null, undos = [], base = '';
 const sel = new Set();
@@ -673,7 +706,7 @@ function paint() {
   $('bar').hidden = !selecting;
   $('barText').textContent = list.length ? `${list.length}명 선택${away ? ` (불참 ${away}명 포함)` : ''}` : '옮길 사람의 이름을 누르세요';
   $('undo').disabled = !undos.length;
-  $('undo').title = undos.length ? '되돌릴 내용: ' + undos.at(-1).text : '';
+  $('undo').title = undos.length && master ? '되돌릴 내용: ' + undos.at(-1).text : '';
   for (const [id, d] of [['down', -1], ['up', 1]])
     $(id).setAttribute('aria-disabled', !list.some(p => p.level) || overflow(list, d).length > 0);
 }
@@ -895,6 +928,7 @@ $('add').onsubmit = e => {
   const name = $('addName').value.trim();
   if (!name) return;
   const old = taken(name);
+  if (old && !old.present && old.level && !master) { old.present = true; $('add').reset(); $('addName').focus(); change(); return toast(`${name} 님은 불참 명단에 있어 참석으로 바꿨습니다.`); }
   if (old?.present) return status(`${name} 님은 이미 참석 명단에 있습니다. 동명이인은 이름 뒤에 구분을 붙여주세요.`, true);
   const level = Number($('addLevel').value) || null;
   if (old) { old.present = true; old.level = level ?? old.level; } // 불참자가 온 경우
@@ -915,18 +949,19 @@ function openEdit(id) {
   editing = data.players.find(p => p.id === id);
   $('edName').value = editing.name;
   $('edLevel').value = editing.level ?? '';
+  $('edLevelBox').hidden = !master && !!editing.level; $('edLevelName').textContent = master ? '레벨' : '실력';
   $('edPresent').textContent = editing.present ? '불참으로 변경' : '참석으로 변경';
   $('err').textContent = '';
   showMeaning();
   $('edit').showModal();
-  $('edLevel').focus();
+  (master ? $('edLevel') : $('edPresent')).focus();
 }
 function applyEdit(toggle) {
   const name = $('edName').value.trim();
   if (!name) return $('err').textContent = '이름을 입력하세요.';
   if (taken(name, editing)) return $('err').textContent = '이미 있는 이름입니다.';
   editing.name = name;
-  editing.level = Number($('edLevel').value) || null;
+  if (master || !editing.level) editing.level = Number($('edLevel').value) || null;
   fit(editing);
   if (toggle) editing.present = !editing.present;
   $('edit').close(); change();
@@ -1002,6 +1037,6 @@ function endDrag(e, drop) {
 window.addEventListener('pointerup', e => endDrag(e, true));
 window.addEventListener('pointercancel', e => endDrag(e, false));
 </script>
-<script src="match.js?v=10bffd5c"></script>
+<script src="match.js?v=f27d4ea3"></script>
 </body>
 </html>

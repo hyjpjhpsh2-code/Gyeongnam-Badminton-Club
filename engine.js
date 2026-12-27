@@ -254,11 +254,11 @@ const Engine = (() => {
     };
     return [top('win', ['최다승', n => n + '승']), top('diff', ['최고 득실', n => '+' + n])].filter(Boolean);
   }
-  // 예전에 저장한 자료에 새 항목을 채운다. STAFF, TOGETHER: 이번 행사에서 정한 기본값 (회원 id)
-  const STAFF = ['p12', 'p3', 'p17', 'p19'], TOGETHER = [['p2', 'p3']];
+  // 예전에 저장한 자료에 새 항목을 채운다. STAFF: 이번 행사의 운영진 (회원 id)
+  const STAFF = ['p12', 'p3', 'p17', 'p19'];
   function upgrade(d) {
     const has = id => d.players.some(p => p.id === id), s = d.settings;
-    s.staff ??= STAFF.filter(has); s.together ??= TOGETHER.filter(two => two.every(has)); s.ended ??= false;
+    s.staff ??= STAFF.filter(has); s.together ??= []; s.ended ??= false;
     for (const r of d.rounds) for (const m of r.matches) m.on ??= false;
     return d;
   }
