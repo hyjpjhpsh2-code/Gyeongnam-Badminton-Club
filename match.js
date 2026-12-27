@@ -648,24 +648,30 @@ function drawGame() {
     const { r, m, no, k } = findMatch(game.id), form = el('form'), err = el('p', 'alert'), row = el('div', 'duel');
     game.edit = scored(m); err.setAttribute('role', 'alert');
     const inputs = SIDES.map((t, j) => {
-      const n = el('input', 'score'); n.type = 'number'; n.min = 0; n.max = 99; n.inputMode = 'numeric'; n.value = m.score[j] ?? ''; n.setAttribute('aria-label', TEAM[t] + ' 점수'); return n;
+      const n = el('input', 'score'); n.type = 'number'; n.min = 0; n.max = r.target; n.inputMode = 'numeric'; n.value = m.score[j] ?? ''; n.setAttribute('aria-label', TEAM[t] + ' 점수'); return n;
     });
     let won = game.edit ? (m.score[0] > m.score[1] ? 0 : 1) : -1;
-    const picks = [], mark = () => picks.forEach((b, j) => { b.setAttribute('aria-pressed', j === won); b.lastChild.textContent = j === won ? '승리' : '이겼으면 누르기'; });
-    // 누른 팀을 승리로 하고 내기 점수를 넣은 뒤, 진 팀 점수 칸으로 옮긴다
+    // 이긴 팀은 내기 점수로 고정하고, 진 팀 칸에는 그보다 낮은 점수만 받는다
+    const picks = [], high = () => won >= 0 && Number(inputs[1 - won].value) >= r.target, limit = () => `진 팀 점수는 0~${r.target - 1}점까지 넣을 수 있습니다.`;
+    const mark = () => {
+      picks.forEach((b, j) => { b.setAttribute('aria-pressed', j === won); b.lastChild.textContent = j === won ? '승리' : '이겼으면 누르기'; });
+      inputs.forEach((n, j) => { n.readOnly = won < 0 || j === won; if (j === won) n.value = r.target; });
+    };
     const win = j => {
-      won = j; mark(); err.textContent = '';
-      const v = Number(inputs[1 - j].value || 0);
-      if (!(Number(inputs[j].value) > v)) { if (v >= r.target) [inputs[0].value, inputs[1].value] = [inputs[1].value, inputs[0].value]; else inputs[j].value = r.target; }
-      inputs[1 - j].focus(); inputs[1 - j].select();
+      const was = won; won = j; err.textContent = '';
+      const lose = inputs[1 - j];
+      if (was === 1 - j) lose.value = inputs[j].value; // 이긴 팀을 잘못 골랐던 것이면 진 팀 점수를 옮긴다
+      mark(); if (high()) lose.value = '';
+      lose.focus(); lose.select();
     };
     row.append(...SIDES.map((t, j) => {
       const s = el('div', 'half ' + t), b = button('', 'pickWin', () => win(j));
       b.append(el('b', '', TEAM[t]), ...m[t].map(id => el('span', '', nameOf(id))), el('em')); picks.push(b);
-      inputs[j].oninput = () => { const v = inputs.map(n => n.value === '' ? NaN : Number(n.value)); if (v[0] > v[1] || v[1] > v[0]) { won = v[0] > v[1] ? 0 : 1; mark(); } };
+      inputs[j].oninput = () => { err.textContent = high() ? limit() : ''; };
+      inputs[j].onclick = () => { if (won < 0) err.textContent = '이긴 팀을 먼저 눌러주세요.'; };
       s.append(b, inputs[j]); return s;
     }));
-    mark();
+    mark(); if (high()) err.textContent = limit();
     form.append(el('h2', '', `${m.court}코트 점수 ${game.edit ? '수정' : '입력'}`), el('p', 'hint', `${no}라운드, ${r.target}점 내기${m.double ? ', 점수 2배' : ''}. 이긴 팀을 누르고 진 팀 점수를 넣으세요.`), row, err);
     const ok = el('button', 'btn main grow', '저장'); form.append(acts(ok, shut()));
     form.noValidate = true;
@@ -673,8 +679,7 @@ function drawGame() {
       e.preventDefault();
       const v = inputs.map(n => n.value.trim() === '' ? NaN : Number(n.value));
       if (v.some(Number.isNaN)) return err.textContent = won < 0 ? '이긴 팀을 눌러주세요.' : `${TEAM[SIDES[1 - won]]} 점수를 넣어주세요.`;
-      if (!v.every(n => Number.isInteger(n) && n >= 0 && n <= 99)) return err.textContent = '점수는 0~99 사이 숫자로 넣어주세요.';
-      if (v[0] === v[1]) return err.textContent = '두 점수가 같습니다. 이긴 팀 점수를 확인하세요.';
+      if (!Number.isInteger(v[1 - won]) || v[1 - won] < 0 || high()) return err.textContent = limit();
       const now = findMatch(game.id).m, edit = game.edit, court = now.court, before = new Set(playing().map(x => x.m.id));
       now.score = v; closeGame();
       if (edit) { change(`${court}코트 점수`); return toast(`${court}코트 점수를 ${v.join(' : ')}로 고쳤습니다.`); }

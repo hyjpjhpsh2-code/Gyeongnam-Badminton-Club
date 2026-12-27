@@ -211,6 +211,7 @@ dialog .hint { margin-bottom: 12px; }
 .half { display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; text-align: center; }
 .half.blue { border-top: 6px solid var(--blue); }
 .half.white { border-top: 6px solid var(--white); }
+.half .score:read-only { border-color: transparent; font-weight: 700; }
 .half .pickWin { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 124px; margin: 0; touch-action: manipulation; }
 .half .pickWin em { margin-top: 4px; font-style: normal; font-size: 13px; color: var(--sub); }
 .half .pickWin[aria-pressed="true"] { border: 3px solid var(--main); background: var(--hit); }
@@ -1065,6 +1066,6 @@ function endDrag(e, drop) {
 window.addEventListener('pointerup', e => endDrag(e, true));
 window.addEventListener('pointercancel', e => endDrag(e, false));
 </script>
-<script src="match.js?v=0d62570f"></script>
+<script src="match.js?v=6ec09eb6"></script>
 </body>
 </html>
