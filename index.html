@@ -157,11 +157,25 @@ dialog .hint { margin-bottom: 12px; }
 #strip .free.can span { color: inherit; }
 #strip .call { border: 2px solid var(--main); background: var(--hit); }
 #rounds { margin-top: 0; }
-#roundTabs { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; padding: 3px 3px 6px; margin: 0 -3px; scrollbar-width: none; }
-#roundNav button { flex: 1 0 92px; min-height: 46px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); line-height: 1.25; }
+/* 진행카드는 한 줄 전체, 라운드는 그 아래 줄에서 옆으로 넘긴다 */
+#roundNav { display: grid; gap: 6px; margin-bottom: 4px; }
+#roundNav button { min-height: 46px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); line-height: 1.25; }
 #roundNav span { display: block; font-size: 13px; color: var(--sub); white-space: nowrap; }
-#roundNav [aria-pressed="true"] { border: 2px solid var(--main); background: var(--hit); font-weight: 700; }
+#liveTab { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; font-size: 18px; font-weight: 700; }
+#roundNav #liveTab { border: 2px solid var(--main); }
+#liveTab[aria-pressed="true"] { background: var(--main); color: var(--on-main); }
+#liveTab[aria-pressed="true"] span { color: inherit; }
+#roundTabs { position: relative; display: flex; gap: 6px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 6px; scrollbar-width: none; }
+#roundTabs button { flex: 1 0 96px; border-top: 5px solid var(--rc); }
 #roundTabs .can span { color: var(--main); font-weight: 700; }
+#roundTabs [aria-pressed="true"], #roundTabs [aria-pressed="true"] span { border-color: var(--rc); background: var(--rc); color: #fff; font-weight: 700; }
+@media (hover: hover) { #roundTabs { scrollbar-width: thin; } }
+/* 라운드 색. 청백 팀 색, 버튼 초록, 경고 빨강과 겹치지 않는 여섯 가지를 돌려 쓴다 */
+[data-r="0"] { --rc: #6d3fb0; } [data-r="1"] { --rc: #b3500a; } [data-r="2"] { --rc: #0b7285; }
+[data-r="3"] { --rc: #b01e72; } [data-r="4"] { --rc: #5f6b0c; } [data-r="5"] { --rc: #7a4a2b; }
+#slides .state { border-bottom: 3px solid var(--rc); }
+#slides .rno { padding: 1px 9px; border-radius: 6px; background: var(--rc); color: #fff; font-size: 15px; }
+#slides .court.call .rno { box-shadow: 0 0 0 2px var(--panel); }
 #slides { position: relative; display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
 #slides::-webkit-scrollbar { display: none; }
 #slides.grab { cursor: grabbing; scroll-snap-type: none; user-select: none; }
@@ -181,10 +195,6 @@ dialog .hint { margin-bottom: 12px; }
 .result { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .lost { opacity: .6; }
 #slides .who .at { margin-left: 4px; padding: 0 4px; font-size: 12px; }
-#roundNav { display: flex; gap: 6px; align-items: flex-start; }
-#roundNav #liveTab { flex: 0 0 92px; margin-top: 3px; border-color: var(--main); }
-#roundNav { padding-right: 0; }
-#roundTabs { border-left: 2px solid var(--line); padding-left: 6px; margin-left: 0; }
 #slides .courts .hint { padding: 24px 0; text-align: center; }
 #toast { white-space: pre-line; }
 #roundStep { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
@@ -1056,6 +1066,6 @@ function endDrag(e, drop) {
 window.addEventListener('pointerup', e => endDrag(e, true));
 window.addEventListener('pointercancel', e => endDrag(e, false));
 </script>
-<script src="match.js?v=d27bb5dd"></script>
+<script src="match.js?v=fdd34994"></script>
 </body>
 </html>

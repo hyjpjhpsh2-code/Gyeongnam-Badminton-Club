@@ -413,7 +413,8 @@ function card(x, w, free, all) {
   const box = el('div', 'court ' + (over ? 'over' : m.court ? (m.on ? 'live' : 'call') : go ? 'go' : 'hold') + (m.double ? ' double' : ''));
   const state = el('div', 'state'), mid = el('div', 'mid'), foot = el('div', 'foot');
   const text = over ? '종료' : m.court ? (m.on ? '경기 중' : '경기 대기') : go ? '배정 가능' : w.blocked.length ? `${w.blocked.length}명 기다리는 중` : w.short ? '운영진 교대를 기다리는 중' : w.ok ? '빈 코트 기다리는 중' : '빠진 사람 교체 필요';
-  const list = [el('b', '', all ? (m.court ? `${m.court}코트` : where) : labelOf(m, k)), el('span', '', (all && m.court ? `${no}라운드, ` : '') + text + (m.double ? ', 점수 2배' : ''))];
+  box.dataset.r = (no - 1) % 6; // 라운드 색
+  const list = [...(all ? [el('strong', 'rno', `${no}라운드`)] : []), el('b', '', labelOf(m, k)), el('span', '', text + (m.double ? ', 점수 2배' : ''))];
   if (over) mid.append(VIEW_ONLY ? el('b', 'result', m.score.join(' : ')) : button(m.score.join(' : '), 'result', () => openGame({ step: 'score', id: m.id })));
   else if (VIEW_ONLY || (!m.court && !go)) mid.append(el('small', '', 'vs'));
   else if (!m.court) mid.append(button(`${free[0]}코트\n배정`, 'main', () => assign(free[0], m.id)));
@@ -512,6 +513,7 @@ function renderNow() {
   }));
   $('badBox').hidden = !unfinished().some(({ m }) => SIDES.some(t => m[t].some(id => misplaced(m, t, id))));
 }
+let tabCount = 0;
 function renderTabs() {
   if (!data.rounds.length) return;
   const live = playing().filter(x => x.m.on).length, calls = playing().length - live, waits = queue().length;
@@ -520,13 +522,15 @@ function renderTabs() {
   const free = Engine.freeCourts(data).length, ok = new Set(free ? Engine.waiting(data).filter(x => x.ok).map(x => x.m) : []);
   $('roundTabs').replaceChildren(...data.rounds.map((r, i) => {
     const can = r.matches.filter(m => ok.has(m)).length, on = r.matches.filter(m => m.on && !scored(m)).length, call = r.matches.filter(m => m.court && !m.on && !scored(m)).length, wait = r.matches.filter(m => !m.court && !scored(m)).length;
-    const b = el('button', (can || call) && !VIEW_ONLY ? 'can' : '', `${i + 1}라운드`); b.type = 'button';
+    const b = el('button', (can || call) && !VIEW_ONLY ? 'can' : '', `${i + 1}라운드`); b.type = 'button'; b.dataset.r = i % 6;
     b.setAttribute('aria-pressed', i === view);
     b.append(el('span', '', can && !VIEW_ONLY ? `배정 가능 ${can}` : call ? `경기 대기 ${call}` : on ? `경기 중 ${on}` : wait ? `순서 대기 ${wait}` : '종료'));
     b.onclick = () => showRound(i); return b;
   }));
-  const tab = $('roundTabs').children[view], bar = $('roundTabs');
-  if (tab && (tab.offsetLeft < bar.scrollLeft + bar.offsetLeft || tab.offsetLeft + tab.offsetWidth > bar.scrollLeft + bar.offsetLeft + bar.clientWidth)) bar.scrollLeft = tab.offsetLeft - bar.offsetLeft - 40;
+  // 고른 라운드가 줄 밖에 있으면 보이게 넘긴다. 진행카드를 볼 때는 라운드 수가 바뀐 때만 마지막 라운드 쪽으로 넘긴다
+  const bar = $('roundTabs'), tab = view >= 0 ? bar.children[view] : tabCount !== data.rounds.length && bar.lastChild;
+  if (bar.clientWidth) tabCount = data.rounds.length;
+  if (tab && (tab.offsetLeft < bar.scrollLeft || tab.offsetLeft + tab.offsetWidth > bar.scrollLeft + bar.clientWidth)) bar.scrollLeft = tab.offsetLeft - 40;
 
   $('stepText').textContent = view < 0 ? '진행카드' : `${view + 1} / ${data.rounds.length} 라운드`;
   $('stepPrev').disabled = view < 0; $('stepNext').disabled = view === data.rounds.length - 1;
