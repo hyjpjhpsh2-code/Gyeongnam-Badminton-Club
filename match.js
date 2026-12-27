@@ -75,12 +75,21 @@ function putReady() {
 const pairText = m => `${m.blue.map(nameOf).join(', ')} vs ${m.white.map(nameOf).join(', ')}`;
 // 이 코트에 다음 경기를 배정한다. 짜둔 대진이 없으면 새 라운드를 모든 코트만큼 만든다. 다른 빈 코트도 함께 채운다
 // want: 직접 고른 경기. 배정한 경기들을 돌려준다
+let remade = false; // 방금 넣은 경기 때문에 기다리던 대진을 다시 짰는지
 function nextGame(court, want) {
   const from = nextSeq();
   if (!queue().length) nextRound();
   const x = Engine.waiting(data).find(x => x.ok && (!want || x.m.id === want));
   if (x && Engine.freeCourts(data).includes(court)) putOn(x.m, court);
   putReady();
+  // 그래도 빈 코트가 있으면 기다리는 대진을 지금 쉬는 사람들로 다시 짜서 넣는다
+  remade = false;
+  for (let n = 0; n < 24 && Engine.freeCourts(data).length; n++) {
+    if (!queue().length) { if (!nextRound().length) break; }
+    else if (Engine.refill(data)) remade = true;
+    else break;
+    if (!putReady().length && !playing().length) break;
+  }
   return data.rounds.flatMap(r => r.matches).filter(m => m.court && !scored(m) && m.seq >= from).sort((a, b) => a.court - b.court);
 }
 function removeMatch(m) {
@@ -495,7 +504,7 @@ function renderRounds() {
 }
 // 코트 줄, 라운드 표시, 휴식 명단
 function renderNow() {
-  const list = Engine.waiting(data), free = Engine.freeCourts(data), can = list.some(x => x.ok) || (!list.length && !data.settings.stopped);
+  const list = Engine.waiting(data), free = Engine.freeCourts(data), can = list.some(x => x.ok) || (!list.length ? !data.settings.stopped : free.length > 0 && !!Engine.refill(data, true));
   const on = playing(), courts = [...new Set([...Array.from({ length: data.settings.courts }, (_, i) => i + 1), ...on.map(x => x.m.court)])].sort((a, b) => a - b);
   $('strip').hidden = !data.rounds.length;
   $('strip').replaceChildren(...courts.map(c => {
@@ -636,7 +645,7 @@ function assign(court, want) {
 }
 // 새로 코트에 들어간 경기를 알리고 카드를 잠깐 밝힌다
 function landed(put) {
-  toast(put.map(m => `${m.court}코트 다음 경기: ${pairText(m)}`).join('\n'));
+  toast(put.map(m => `${m.court}코트 다음 경기: ${pairText(m)}`).join('\n') + (remade ? '\n쉬는 사람들로 대진을 다시 짰습니다.' : ''));
   put.forEach(m => flash(m.id));
 }
 // 몇 코트가 끝나야 어떤 경기를 넣을 수 있는지, 가장 적게 기다리는 두 경기만 알려준다
@@ -705,7 +714,8 @@ function drawGame() {
       out.push(el('p', '', x ? `${x.no}라운드 ${x.k}경기: ${pairText(x.m)}` : `${data.rounds.length + 1}라운드 대진을 ${data.settings.courts}개 코트만큼 한꺼번에 만들고, 바로 뛸 수 있는 경기를 이 코트에 넣습니다.`));
       out.push(button(x ? '다음 경기' : `다음 경기 (${data.rounds.length + 1}라운드 대진 뽑기)`, 'main big', () => assign(court)));
       if (ok.length > 1) { const d = el('details'); d.append(el('summary', '', '다른 경기 고르기'), ...ok.slice(1).map(y => button(`${y.no}라운드 ${y.k}경기: ${pairText(y.m)}`, 'pickGame', () => assign(court, y.m.id)))); out.push(d); }
-    } else out.push(el('p', '', '지금 바로 넣을 수 있는 경기가 없습니다.'), ...waitHint(list).map(t => el('p', 'hint', t)));
+    } else if (Engine.refill(data, true)) out.push(el('p', '', '기다리는 대진마다 뛰고 있는 사람이 있습니다. 쉬는 사람들로 대진을 다시 짜서 이 코트에 넣습니다.'), button('다시 짜서 다음 경기', 'main big', () => assign(court)));
+    else out.push(el('p', '', '지금 바로 넣을 수 있는 경기가 없습니다.'), ...waitHint(list).map(t => el('p', 'hint', t)));
     return box.replaceChildren(...out, err, acts(shut()));
   }
 }

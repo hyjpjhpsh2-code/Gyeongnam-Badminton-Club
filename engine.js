@@ -221,7 +221,7 @@ const Engine = (() => {
   });
 
   // 한 경기만 다시 짠다. players: 이 경기에 들어갈 수 있는 사람, avoid: 피할 직전 구성
-  function drawOne(players, pairs, rounds, cared, avoid = null, { staff = { set: new Set(), max: Infinity }, musts = [], fixed = [], keep = [], live = [] } = {}) {
+  function drawOne(players, pairs, rounds, cared, avoid = null, { staff = { set: new Set(), max: Infinity }, musts = [], fixed = [], keep = [], live = [], fits = () => true } = {}) {
     const h = history(rounds), four = judge(pairs, h, cared, musts), first = firsts(rounds), g = p => h.games[p.id] || 0;
     const [B, W] = ['blue', 'white'].map(t => {
       const team = players.filter(p => p.team === t), min = Math.min(...team.map(g)), list = [];
@@ -240,6 +240,7 @@ const Engine = (() => {
     for (const x of B) for (const y of W) {
       if (crewOf(x) + crewOf(y) > max) continue;
       if (old === key(x.a.id, x.b.id) + '/' + key(y.a.id, y.b.id)) continue;
+      if (!fits([x.a.id, x.b.id], [y.a.id, y.b.id])) continue;
       const cost = x.wait + y.wait + four(x.a, x.b, y.a, y.b) + Math.random() * 8;
       if (!best || cost < best.cost) best = { cost, x, y };
     }
@@ -260,6 +261,37 @@ const Engine = (() => {
       if (!y || (scored(y.m) && !scored(x.m)) || (scored(y.m) === scored(x.m) && x.m.seq > y.m.seq)) last.set(x.m.court, x);
     }
     return [...last.values()].sort((a, b) => a.m.court - b.m.court);
+  }
+  // 코트가 비었는데 기다리는 대진마다 뛰고 있는 사람이 끼어 있을 때, 코트에 안 들어간 대진을 다시 짜서 하나는 바로 넣을 수 있게 한다
+  // 꼭 만들 경기, 한 번은 같은 편으로 묶은 경기, 점수 2배로 정한 경기는 그대로 둔다. 같은 파트너 세 번째, 같은 네 명 두 번째가 되는 대진은 만들지 않는다
+  // dry: 바꾸지 않고 다시 짤 수 있는지만 본다. 바꿨으면 그 라운드를, 못 바꾸면 null을 돌려준다
+  function refill(d, dry = false) {
+    const ids = m => [...m.blue, ...m.white], who = list => list.flatMap(ids), live = playing(d.rounds).map(x => x.m), busy = new Set(who(live));
+    const must = new Set((d.settings.fixed || []).map(f => matchKey(...f))), waits = m => !m.court && !scored(m), { partner } = history(d.rounds);
+    const once = new Set((d.settings.together || []).map(x => key(...x)).filter(k => partner[k] === 1));
+    const lock = m => m.double || must.has(matchKey(...m.blue, ...m.white)) || once.has(key(...m.blue)) || once.has(key(...m.white));
+    const limit = rounds => {
+      const { partner } = history(rounds), seen = new Set(rounds.flatMap(r => r.matches.map(m => ids(m).sort().join())));
+      return (b, w) => (partner[key(...b)] || 0) < 2 && (partner[key(...w)] || 0) < 2 && !seen.has([...b, ...w].sort().join());
+    };
+    for (const [i, r] of d.rounds.entries()) {
+      const old = r.matches.filter(m => waits(m) && !lock(m));
+      if (!old.length) continue;
+      const keep = r.matches.filter(m => !old.includes(m)), open = keep.filter(m => !scored(m)), into = (...more) => d.rounds.map(x => x === r ? { ...r, matches: [...keep, ...more] } : x);
+      const ahead = new Set(who(d.rounds.slice(0, i).flatMap(x => x.matches.filter(waits)))), kept = new Set(who(keep)); // 앞 라운드에서 차례를 기다리는 사람은 건드리지 않는다
+      const pool = ready(d).filter(p => !kept.has(p.id) && !r.pulled.includes(p.id)), seen = into();
+      for (let t = 0; t < 6; t++) {
+        const one = drawOne(pool.filter(p => !busy.has(p.id) && !ahead.has(p.id)), d.pairs, seen, care(d, seen), null, { ...plan(d, seen, open, live), fits: limit(seen) });
+        if (!one) break;
+        if (dry) return r;
+        const next = into(one), more = old.length > 1 ? drawRound(pool.filter(p => !ids(one).includes(p.id)), d.pairs, next, old.length - 1, care(d, next), plan(d, next, [...open, one], [...live, one])) : [];
+        const ok = limit(next);
+        if (more.length < old.length - 1 || !more.every(m => must.has(matchKey(...m.blue, ...m.white)) || ok(m.blue, m.white))) continue;
+        [one, ...more].forEach((m, k) => { old[k].blue = m.blue; old[k].white = m.white; });
+        return r;
+      }
+    }
+    return null;
   }
   const ready = d => d.players.filter(p => p.present && !p.out && p.team && p.level);
   const misplaced = (d, m, t, id) => { const p = d.players.find(p => p.id === id); return !scored(m) && (!p.present || p.out || p.team !== t); };
@@ -317,6 +349,6 @@ const Engine = (() => {
     if (s.ended && d.rounds.some(r => r.matches.some(m => !scored(m)))) s.ended = false;
     return d;
   }
-  return { crew, crewShort, musts, fixtures, matchKey, clash, plan, upgrade, front, back, value, avg, key, pairPower, splitTeams, history, care, drawRound, drawOne, scored, playing, queue, onCourts, ready, misplaced, freeCourts, waiting, resting, totals, records, honors, firsts };
+  return { crew, crewShort, musts, fixtures, matchKey, clash, plan, upgrade, front, back, value, avg, key, pairPower, splitTeams, history, care, drawRound, drawOne, refill, scored, playing, queue, onCourts, ready, misplaced, freeCourts, waiting, resting, totals, records, honors, firsts };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
