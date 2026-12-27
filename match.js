@@ -3,7 +3,7 @@ const VIEW_ONLY = Cloud.guest; // 웹에서 로그인하지 않은 회원이면 
 const TEAM = { blue: '청팀', white: '백팀' }, SIDES = ['blue', 'white'];
 let picked = null, showPower = false; // picked: { id, x } 고른 사람과 앉은 경기(쉬는 사람이면 x가 없음)
 const openedSetup = { done: false };
-let view = null; // 보고 있는 라운드(0부터)
+let view = -1; // 보고 있는 화면. -1: 진행카드(경기 중, 경기 대기, 순서 대기), 0부터: 그 라운드의 대진과 결과
 const { scored } = Engine;
 const byId = id => data.players.find(p => p.id === id);
 const nameOf = id => byId(id).name;
@@ -58,7 +58,6 @@ function nextRound() {
   const matches = Engine.drawRound(ready(), data.pairs, data.rounds, data.settings.courts, Engine.care(data), Engine.plan(data, data.rounds));
   if (!matches.length) return [];
   data.rounds.push({ target: data.settings.target, pulled: [], matches });
-  view = data.rounds.length - 1;
   if (!playing().length) putReady(); // 뛰는 사람이 없으면 바로 코트에 배정한다
   return matches;
 }
@@ -89,13 +88,6 @@ function removeMatch(m) {
   data.rounds = data.rounds.filter(r => r.matches.length);
 }
 const labelOf = (m, k) => m.court ? `${m.court}코트` : `${k}경기`;
-// 저장한 뒤 추첨 장면을 보여주고, 끝나면 안내 문구를 띄운다
-function announce(matches, text) {
-  const say = () => text && toast(text);
-  if (!matches.length || !data.settings.fx) return say();
-  Fx.reveal({ title: `${data.rounds.length}라운드 대진`, names: ready().map(p => p.name), matches: matches.map((m, i) => ({ ...m, label: labelOf(m, i + 1), blue: m.blue.map(nameOf), white: m.white.map(nameOf) })) }).then(say);
-}
-
 /* ---------- 진행 중 추가, 빼기 ---------- */
 // 팀을 나눈 뒤 새로 온 사람은 인원이 적은 팀(같으면 평균이 낮은 팀)에 넣는다
 function assignLate() {
@@ -113,7 +105,7 @@ function moveTeam(id, team) {
   p.team = team;
   const got = isNew ? seatNew() : null;
   change(`${p.name} ${TEAM[team]}으로 이동`);
-  if (got) announce(got.made, `${p.name}: ${TEAM[team]}. ${got.text}`);
+  if (got) toast(`${p.name}: ${TEAM[team]}. ${got.text}`);
 }
 // 새로 배치한 사람이 뛸 대진을 마련한다. 진행 중인 경기는 건드리지 않는다
 function seatNew() {
@@ -130,7 +122,7 @@ $('place').onclick = () => {
   assignLate();
   const got = seatNew();
   change(`추가자 ${list.length}명 배치`);
-  announce(got.made, `${list.map(p => `${p.name} ${TEAM[p.team]}`).join(', ')}. ${got.text}`);
+  toast(`${list.map(p => `${p.name} ${TEAM[p.team]}`).join(', ')}. ${got.text}`);
 };
 // id가 라운드 r의 경기 m에 앉을 수 있는지. 같은 라운드의 다른 미종료 경기에 있거나, 경기 중인 자리인데 다른 코트에서 뛰고 있으면 안 된다
 // free: 자리를 맞바꾸느라 비울 경기
@@ -358,9 +350,8 @@ function renderScore() {
   }));
 
   $('draw').hidden = data.rounds.length > 0 || ended;
-  $('addRound').hidden = ended;
   $('draw').textContent = '1라운드 대진 뽑기';
-  $('addRound').setAttribute('aria-label', `${data.rounds.length + 1}라운드 대진 만들기`); $('addRound').title = `${data.rounds.length + 1}라운드 만들기`;
+  $('addRound').textContent = `${data.rounds.length + 1}라운드 대진 미리 만들기`;
 }
 // 한쪽 두 명. 점수를 넣기 전이면 눌러서 바꿀 수 있다. blocked: 대기 경기에서 아직 못 오는 사람들
 function names(x, t, blocked) {
@@ -396,12 +387,13 @@ const dropButton = (m, where) => button('대진 삭제', 'warn', () => {
 });
 // 경기 카드. 순서 대기 → (코트 배정) 경기 대기 → (입장 완료) 경기 중 → (종료, 점수 입력) 종료
 // w: 아직 코트를 받지 않은 경기면 Engine.waiting의 항목
-function card(x, w, free) {
+// all: 여러 라운드가 섞인 진행카드 화면이면 참. 몇 라운드인지 함께 적는다
+function card(x, w, free, all) {
   const { r, m, no, k } = x, over = scored(m), go = !!w?.ok && free.length > 0, where = `${no}라운드 ${labelOf(m, k)}`;
   const box = el('div', 'court ' + (over ? 'over' : m.court ? (m.on ? 'live' : 'call') : go ? 'go' : 'hold') + (m.double ? ' double' : ''));
   const state = el('div', 'state'), mid = el('div', 'mid'), foot = el('div', 'foot');
   const text = over ? '종료' : m.court ? (m.on ? '경기 중' : '경기 대기') : go ? '배정 가능' : w.blocked.length ? `${w.blocked.length}명 기다리는 중` : w.short ? '운영진 교대를 기다리는 중' : w.ok ? '빈 코트 기다리는 중' : '빠진 사람 교체 필요';
-  const list = [el('b', '', labelOf(m, k)), el('span', '', text + (m.double ? ', 점수 2배' : ''))];
+  const list = [el('b', '', all ? (m.court ? `${m.court}코트` : where) : labelOf(m, k)), el('span', '', (all && m.court ? `${no}라운드, ` : '') + text + (m.double ? ', 점수 2배' : ''))];
   if (over) mid.append(VIEW_ONLY ? el('b', 'result', m.score.join(' : ')) : button(m.score.join(' : '), 'result', () => openGame({ step: 'score', id: m.id })));
   else if (VIEW_ONLY || (!m.court && !go)) mid.append(el('small', '', 'vs'));
   else if (!m.court) mid.append(button(`${free[0]}코트\n배정`, 'main', () => assign(free[0], m.id)));
@@ -445,7 +437,6 @@ function redrawRound() {
   const live = playing().map(x => x.m).filter(m => !old.includes(m)), seen = [...before, { matches: keep, pulled: [] }];
   const made = Engine.drawRound(pool, data.pairs, before, keep.length ? old.length : data.settings.courts, Engine.care(data, seen), Engine.plan(data, before, keep, live));
   if (!made.length) return status('다시 뽑을 수 있는 사람이 부족합니다.', true);
-  // 경기 번호를 물려줘 현황판에 추첨 연출이 또 나오지 않게 한다
   made.forEach((m, i) => { if (old[i]) Object.assign(m, { id: old[i].id, double: old[i].double }); });
   r.matches = [...keep, ...made]; picked = null;
   if (old.some(m => m.court)) putReady(); // 코트를 받았던 경기였으면 빈 코트에 다시 배정한다
@@ -455,21 +446,26 @@ function redrawRound() {
 const cards = new Map(); // 경기 id → 카드
 const smooth = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 function renderRounds() {
-  const n = data.rounds.length, going = data.rounds.findIndex(r => r.matches.some(m => !scored(m)));
-  view = n ? Math.min(view ?? (going < 0 ? n - 1 : going), n - 1) : null;
+  const n = data.rounds.length;
+  view = Math.min(view, n - 1);
   const waits = new Map(Engine.waiting(data).map(x => [x.m, x])), free = Engine.freeCourts(data);
   const rank = x => x.m.court || 100 + x.k; // 코트 번호순, 그다음 순서 대기. 버튼을 눌러도 카드가 자리를 옮기지 않는다
   cards.clear();
   $('rounds').hidden = $('roundBar').hidden = !n;
-  $('slides').replaceChildren(...data.rounds.map((r, i) => {
+  const all = data.rounds.map((r, i) => r.matches.map((m, k) => ({ r, m, no: i + 1, k: k + 1 })));
+  const slide = (label, list, live) => {
     const box = el('section', 'slide'), grid = el('div', 'courts');
-    box.setAttribute('aria-label', `${i + 1}라운드`);
-    for (const x of r.matches.map((m, k) => ({ r, m, no: i + 1, k: k + 1 })).sort((a, b) => rank(a) - rank(b))) {
-      const c = card(x, waits.get(x.m), free);
-      cards.set(x.m.id, c); grid.append(c);
+    box.setAttribute('aria-label', label);
+    for (const x of list) {
+      const c = card(x, waits.get(x.m), free, live);
+      if (live) cards.set(x.m.id, c);
+      grid.append(c);
     }
+    if (!list.length) grid.append(el('p', 'hint', '진행 중이거나 기다리는 경기가 없습니다.'));
     box.append(grid); return box;
-  }));
+  };
+  const left = all.flat().filter(x => !scored(x.m)).sort((a, b) => (a.m.court || 100) - (b.m.court || 100)); // 코트 번호순, 그다음 라운드 순서
+  $('slides').replaceChildren(slide('진행카드', left, true), ...all.map((list, i) => slide(`${i + 1}라운드`, list.sort((a, b) => rank(a) - rank(b)))));
 }
 // 코트 줄, 라운드 표시, 휴식 명단
 function renderNow() {
@@ -497,7 +493,10 @@ function renderNow() {
   $('badBox').hidden = !unfinished().some(({ m }) => SIDES.some(t => m[t].some(id => misplaced(m, t, id))));
 }
 function renderTabs() {
-  if (view === null) return;
+  if (!data.rounds.length) return;
+  const live = playing().filter(x => x.m.on).length, calls = playing().length - live, waits = queue().length;
+  $('liveTab').setAttribute('aria-pressed', view < 0);
+  $('liveTab').replaceChildren('진행카드', el('span', '', calls ? `경기 대기 ${calls}` : live ? `경기 중 ${live}` : waits ? `순서 대기 ${waits}` : '없음'));
   const free = Engine.freeCourts(data).length, ok = new Set(free ? Engine.waiting(data).filter(x => x.ok).map(x => x.m) : []);
   $('roundTabs').replaceChildren(...data.rounds.map((r, i) => {
     const can = r.matches.filter(m => ok.has(m)).length, on = r.matches.filter(m => m.on && !scored(m)).length, call = r.matches.filter(m => m.court && !m.on && !scored(m)).length, wait = r.matches.filter(m => !m.court && !scored(m)).length;
@@ -507,12 +506,14 @@ function renderTabs() {
     b.onclick = () => showRound(i); return b;
   }));
   const tab = $('roundTabs').children[view], bar = $('roundTabs');
-  if (tab.offsetLeft < bar.scrollLeft + bar.offsetLeft || tab.offsetLeft + tab.offsetWidth > bar.scrollLeft + bar.offsetLeft + bar.clientWidth) bar.scrollLeft = tab.offsetLeft - bar.offsetLeft - 40;
+  if (tab && (tab.offsetLeft < bar.scrollLeft + bar.offsetLeft || tab.offsetLeft + tab.offsetWidth > bar.scrollLeft + bar.offsetLeft + bar.clientWidth)) bar.scrollLeft = tab.offsetLeft - bar.offsetLeft - 40;
 
+  $('stepText').textContent = view < 0 ? '진행카드' : `${view + 1} / ${data.rounds.length} 라운드`;
+  $('stepPrev').disabled = view < 0; $('stepNext').disabled = view === data.rounds.length - 1;
+  $('addRound').hidden = view >= 0 || data.settings.ended;
+  for (const id of ['roundTitle', 'copyImage', 'copyText', 'allTwice', 'again', 'dropRound']) $(id).hidden = view < 0;
+  if (view < 0) return;
   const r = data.rounds[view], last = view === data.rounds.length - 1, open = fresh(r).length;
-  $('roundStep').hidden = data.rounds.length < 2;
-  $('stepText').textContent = `${view + 1} / ${data.rounds.length} 라운드`;
-  $('stepPrev').disabled = !view; $('stepNext').disabled = last;
   $('roundTitle').textContent = `${view + 1}라운드 전체 (${r.target}점 내기)`;
   $('allTwice').textContent = r.matches.every(m => m.double) ? '전체 2배 해제' : '전체 2배';
   $('dropRound').hidden = !last; $('again').hidden = !last || !open || data.settings.ended; // 뒤 라운드가 앞 라운드를 보고 짜였으므로 마지막 라운드만 새로 짜거나 지운다
@@ -521,31 +522,32 @@ function renderTabs() {
 const slideSeen = s => { const b = $('slides'); return s.offsetLeft >= b.scrollLeft - 8 && s.offsetLeft + s.offsetWidth <= b.scrollLeft + b.clientWidth + 8; };
 // 보고 있던 라운드가 화면에서 벗어나 있으면 제자리로 돌린다
 function settle() {
-  const s = view === null ? null : $('slides').children[view];
+  const s = data?.rounds.length ? $('slides').children[view + 1] : null;
   if (s && $('slides').clientWidth && !slideSeen(s)) $('slides').scrollLeft = s.offsetLeft;
 }
 let moving = 0; // 버튼으로 넘기는 동안에는 지나가는 라운드를 고른 것으로 치지 않는다
 function showRound(i, force) {
   view = i; renderTabs();
-  const s = $('slides').children[i];
+  const s = $('slides').children[i + 1];
   if (slideSeen(s) && !force) return;
-  clearTimeout(moving); moving = setTimeout(() => { moving = 0; settle(); }, 700);
-  $('slides').scrollTo({ left: s.offsetLeft, behavior: smooth() });
+  clearTimeout(moving); moving = setTimeout(() => { moving = 0; settle(); }, 150);
+  $('slides').scrollTo({ left: s.offsetLeft, behavior: 'instant' }); // 부드럽게 넘기면 느린 휴대폰에서 옆 라운드로 밀릴 수 있다
 }
 $('slides').addEventListener('scroll', () => {
   const list = [...$('slides').children];
-  if (moving || view === null || !list[view] || slideSeen(list[view])) return;
+  if (moving || !data?.rounds.length || !list[view + 1] || slideSeen(list[view + 1])) return;
   const far = s => Math.abs(s.offsetLeft - $('slides').scrollLeft);
-  const i = list.reduce((best, s, j) => far(s) < far(list[best]) ? j : best, 0);
+  const i = list.reduce((best, s, j) => far(s) < far(list[best]) ? j : best, 0) - 1;
   if (i !== view) { view = i; renderTabs(); }
 }, { passive: true });
 new ResizeObserver(settle).observe($('slides')); // 탭을 열거나 화면을 돌렸을 때
 $('stepPrev').onclick = () => showRound(view - 1);
 $('stepNext').onclick = () => showRound(view + 1);
+$('liveTab').onclick = () => showRound(-1);
 // 마우스로도 카드를 잡아 끌어 넘긴다. 휴대폰은 손가락으로 밀면 브라우저가 넘겨준다
 {
   const box = $('slides'); let grab = null;
-  box.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && !e.button && data?.rounds.length > 1) grab = { x: e.clientX, left: box.scrollLeft, from: view, on: false }; });
+  box.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && !e.button && data?.rounds.length) grab = { x: e.clientX, left: box.scrollLeft, from: view, on: false }; });
   window.addEventListener('pointermove', e => {
     if (!grab) return;
     const d = e.clientX - grab.x;
@@ -558,20 +560,22 @@ $('stepNext').onclick = () => showRound(view + 1);
     if (!g?.on) return;
     const d = e.clientX - g.x, to = Math.abs(d) < 50 ? g.from : g.from + (d < 0 ? 1 : -1);
     window.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => window.removeEventListener('click', stop, true), 0); // 끌다가 놓은 것을 누른 것으로 치지 않는다
-    showRound(Math.max(0, Math.min(data.rounds.length - 1, to)), true);
-    setTimeout(() => box.classList.remove('grab'), 450);
+    showRound(Math.max(-1, Math.min(data.rounds.length - 1, to)), true);
+    setTimeout(() => box.classList.remove('grab'), 100);
   });
   const stop = e => { e.stopPropagation(); e.preventDefault(); };
 }
 function showCard(x) {
-  showRound(x.no - 1);
+  showRound(-1);
   const c = cards.get(x.m.id), box = c.getBoundingClientRect();
   scrollTo({ top: scrollY + box.top - Math.max(90, (innerHeight - box.height) / 2), behavior: smooth() });
-  c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1500);
+  flash(x.m.id);
 }
 
-/* ---------- 진행 창: 점수 입력 → 다음 경기 → 입장 안내 ---------- */
-// step: score(점수 입력, 수정), next(빈 코트에 다음 경기), call(부를 사람 안내). 자료가 새로 와도 이어지게 경기 id로 기억한다
+function flash(id) { const c = cards.get(id); c?.classList.add('flash'); setTimeout(() => c?.classList.remove('flash'), 1500); }
+
+/* ---------- 진행 창: 점수 입력, 빈 코트에 다음 경기 ---------- */
+// step: score(점수 입력, 수정), next(빈 코트에 다음 경기). 자료가 새로 와도 이어지게 경기 id로 기억한다
 let game = null;
 const findMatch = id => data.rounds.flatMap((r, i) => r.matches.map((m, k) => ({ r, m, no: i + 1, k: k + 1 }))).find(x => x.m.id === id);
 function openGame(g) {
@@ -595,11 +599,16 @@ function assign(court, want) {
   picked = null;
   if (!put.length) {
     if (!data.rounds.length || !queue().length) return $('gameErr') ? $('gameErr').textContent = '대진을 짜려면 팀마다 2명 이상 있어야 합니다.' : status('대진을 짜려면 팀마다 2명 이상 있어야 합니다.', true);
-    game = null; closeGame(); change('다음 라운드 대진'); return toast('대진을 만들었습니다. 뛰는 사람이 나오면 배정할 수 있습니다.');
+    closeGame(); change('다음 라운드 대진'); return toast('대진을 만들었습니다. 뛰는 사람이 나오면 배정할 수 있습니다.');
   }
-  view = findMatch(put[0].id).no - 1; game = null;
+  closeGame(); view = -1;
   change(put.map(m => `${m.court}코트`).join(', ') + ' 배정');
-  openGame({ step: 'call', ids: put.map(m => m.id) });
+  landed(put);
+}
+// 새로 코트에 들어간 경기를 알리고 카드를 잠깐 밝힌다
+function landed(put) {
+  toast(put.map(m => `${m.court}코트 다음 경기: ${pairText(m)}`).join('\n'));
+  put.forEach(m => flash(m.id));
 }
 // 몇 코트가 끝나야 어떤 경기를 넣을 수 있는지, 가장 적게 기다리는 두 경기만 알려준다
 function waitHint(list) {
@@ -615,38 +624,47 @@ function drawGame() {
     const inputs = SIDES.map((t, j) => {
       const n = el('input', 'score'); n.type = 'number'; n.min = 0; n.max = 99; n.inputMode = 'numeric'; n.value = m.score[j] ?? ''; n.setAttribute('aria-label', TEAM[t] + ' 점수'); return n;
     });
-    // 이긴 팀에 내기 점수를 넣고 진 팀 점수 칸으로 옮긴다
+    let won = game.edit ? (m.score[0] > m.score[1] ? 0 : 1) : -1;
+    const picks = [], mark = () => picks.forEach((b, j) => { b.setAttribute('aria-pressed', j === won); b.lastChild.textContent = j === won ? '승리' : '이겼으면 누르기'; });
+    // 누른 팀을 승리로 하고 내기 점수를 넣은 뒤, 진 팀 점수 칸으로 옮긴다
     const win = j => {
+      won = j; mark(); err.textContent = '';
       const v = Number(inputs[1 - j].value || 0);
       if (!(Number(inputs[j].value) > v)) { if (v >= r.target) [inputs[0].value, inputs[1].value] = [inputs[1].value, inputs[0].value]; else inputs[j].value = r.target; }
       inputs[1 - j].focus(); inputs[1 - j].select();
     };
     row.append(...SIDES.map((t, j) => {
-      const s = el('div', 'half ' + t), v = button(TEAM[t] + ' 승리', '', () => win(j));
-      s.append(el('b', '', TEAM[t]), ...m[t].map(id => el('span', '', nameOf(id))), inputs[j], v); return s;
+      const s = el('div', 'half ' + t), b = button('', 'pickWin', () => win(j));
+      b.append(el('b', '', TEAM[t]), ...m[t].map(id => el('span', '', nameOf(id))), el('em')); picks.push(b);
+      inputs[j].oninput = () => { const v = inputs.map(n => n.value === '' ? NaN : Number(n.value)); if (v[0] > v[1] || v[1] > v[0]) { won = v[0] > v[1] ? 0 : 1; mark(); } };
+      s.append(b, inputs[j]); return s;
     }));
-    form.append(el('h2', '', `${m.court}코트 점수 ${game.edit ? '수정' : '입력'}`), el('p', 'hint', `${no}라운드, ${r.target}점 내기${m.double ? ', 점수 2배' : ''}`), row, err);
-    const ok = el('button', 'btn main grow', '점수 저장'); form.append(acts(ok, shut(game.edit ? '닫기' : '계속 경기 중')));
+    mark();
+    form.append(el('h2', '', `${m.court}코트 점수 ${game.edit ? '수정' : '입력'}`), el('p', 'hint', `${no}라운드, ${r.target}점 내기${m.double ? ', 점수 2배' : ''}. 이긴 팀을 누르고 진 팀 점수를 넣으세요.`), row, err);
+    const ok = el('button', 'btn main grow', '저장'); form.append(acts(ok, shut()));
     form.noValidate = true;
     form.onsubmit = e => {
       e.preventDefault();
       const v = inputs.map(n => n.value.trim() === '' ? NaN : Number(n.value));
-      if (v.some(Number.isNaN)) return err.textContent = '두 팀 점수를 모두 넣어주세요.';
+      if (v.some(Number.isNaN)) return err.textContent = won < 0 ? '이긴 팀을 눌러주세요.' : `${TEAM[SIDES[1 - won]]} 점수를 넣어주세요.`;
       if (!v.every(n => Number.isInteger(n) && n >= 0 && n <= 99)) return err.textContent = '점수는 0~99 사이 숫자로 넣어주세요.';
       if (v[0] === v[1]) return err.textContent = '두 점수가 같습니다. 이긴 팀 점수를 확인하세요.';
-      const now = findMatch(game.id).m, edit = game.edit, court = now.court;
-      now.score = v; game = null;
+      const now = findMatch(game.id).m, edit = game.edit, court = now.court, before = new Set(playing().map(x => x.m.id));
+      now.score = v; closeGame();
+      if (edit) { change(`${court}코트 점수`); return toast(`${court}코트 점수를 ${v.join(' : ')}로 고쳤습니다.`); }
+      // 짜둔 대진이 없으면 다음 라운드를 만들고, 바로 뛸 수 있는 경기를 빈 코트에 넣는다
+      const ended = data.settings.ended, put = ended ? [] : nextGame(court).filter(m => !m.on && !before.has(m.id));
+      picked = null; view = -1;
       change(`${court}코트 점수`);
-      if (edit) { closeGame(); return toast(`${court}코트 점수를 ${v.join(' : ')}로 고쳤습니다.`); }
-      openGame({ step: 'next', court, done: now.id });
+      if (put.length) return landed(put);
+      toast(`${court}코트 점수를 저장했습니다.${ended ? '' : ' 바로 넣을 수 있는 경기가 없습니다. ' + (queue().length ? waitHint(Engine.waiting(data))[0] : '대진을 짜려면 팀마다 2명 이상 있어야 합니다.')}`);
     };
     return box.replaceChildren(form);
   }
   if (game.step === 'next') {
-    const { court } = game, list = Engine.waiting(data), ok = list.filter(x => x.ok), done = game.done && findMatch(game.done), err = el('p', 'alert'), out = [];
+    const { court } = game, list = Engine.waiting(data), ok = list.filter(x => x.ok), err = el('p', 'alert'), out = [];
     err.id = 'gameErr';
-    out.push(el('h2', '', done ? `${court}코트 경기 종료` : `${court}코트가 비어 있습니다`));
-    if (done && scored(done.m)) { const { sum } = Engine.totals(data.rounds); out.push(el('p', 'final', `청 ${done.m.score.join(' : ')} 백`), el('p', 'hint', `점수를 저장했습니다. 총점은 청 ${sum[0]} : ${sum[1]} 백입니다.`)); }
+    out.push(el('h2', '', `${court}코트가 비어 있습니다`));
     if (data.settings.ended) out.push(el('p', '', '행사를 종료해 새 경기를 넣지 않습니다.'));
     else if (ok.length || !list.length) {
       const x = ok[0];
@@ -656,28 +674,18 @@ function drawGame() {
     } else out.push(el('p', '', '지금 바로 넣을 수 있는 경기가 없습니다.'), ...waitHint(list).map(t => el('p', 'hint', t)));
     return box.replaceChildren(...out, err, acts(shut()));
   }
-  const list = game.ids.map(findMatch).filter(x => x && x.m.court && !scored(x.m)).sort((a, b) => a.m.court - b.m.court);
-  if (!list.some(x => !x.m.on)) return closeGame();
-  box.replaceChildren(el('h2', '', '입장 안내'), el('p', 'hint', '이름을 부르고, 네 명이 모두 들어가면 입장 완료를 누르세요.'), ...list.map(x => {
-    const c = el('div', 'calling'), row = el('div', 'duel');
-    row.append(...SIDES.map(t => { const s = el('div', 'half ' + t); s.append(el('b', '', TEAM[t]), ...x.m[t].map(id => el('span', '', nameOf(id)))); return s; }));
-    const b = button(x.m.on ? '경기 중' : '입장 완료', 'main big', () => enter(findMatch(x.m.id).m)); b.disabled = x.m.on;
-    c.append(el('h3', '', `${x.m.court}코트 (${x.no}라운드)`), row, b); return c;
-  }), acts(shut()));
 }
 
 /* ---------- 버튼 ---------- */
-// 1라운드는 추첨 연출을 보여주고, 다음 라운드부터는 +로 바로 만든다
-function addRound(show) {
+function addRound() {
   if (data.settings.ended) return status('행사를 종료한 뒤에는 새 대진을 만들지 않습니다.', true);
   if (data.rounds.length >= 200) return status('라운드를 더 만들 수 없습니다.', true);
   const made = nextRound();
   if (!made.length) return status('대진을 짜려면 팀마다 2명 이상 있어야 합니다.', true);
-  picked = null; change(`${data.rounds.length}라운드 뽑기`);
-  if (show) announce(made);
+  picked = null; if (data.rounds.length > 1) view = data.rounds.length - 1;
+  change(`${data.rounds.length}라운드 뽑기`);
 }
-$('draw').onclick = () => addRound(true);
-$('addRound').onclick = () => addRound();
+$('draw').onclick = $('addRound').onclick = addRound;
 $('again').onclick = redrawRound;
 $('dropRound').onclick = () => {
   if (data.rounds.at(-1).matches.some(m => m.on || touched(m)) && !confirm('이 라운드의 대진과 점수를 모두 삭제할까요?')) return;
@@ -697,7 +705,7 @@ $('split').onclick = () => {
   if (data.rounds.length && !confirm('팀을 다시 나누면 지금까지의 대진과 점수가 모두 지워집니다. 계속할까요?')) return;
   const t = Engine.splitTeams(list, data.settings.together);
   for (const p of data.players) p.team = t.blue.includes(p.id) ? 'blue' : t.white.includes(p.id) ? 'white' : null;
-  data.rounds = []; data.settings.finale = data.settings.ended = false; picked = null; view = null;
+  data.rounds = []; data.settings.finale = data.settings.ended = false; picked = null; view = -1;
   change('팀 나누기');
   if (data.settings.fx) Fx.split({ blue: members('blue').map(p => p.name), white: members('white').map(p => p.name) });
 };
@@ -705,7 +713,7 @@ $('split').onclick = () => {
 $('reset').onclick = () => {
   if (!data || !confirm('팀, 대진, 점수를 모두 지우고 처음 상태로 돌아갈까요?\n명단과 참석 여부는 그대로 남습니다.')) return;
   for (const p of data.players) { p.team = null; p.out = false; }
-  data.rounds = []; data.settings.finale = data.settings.ended = false; picked = null; view = null;
+  data.rounds = []; data.settings.finale = data.settings.ended = false; picked = null; view = -1;
   $('setup').open = true;
   change('팀, 대진 초기화');
   toast('팀과 대진을 모두 비웠습니다. 잘못 눌렀다면 되돌리기를 누르세요.');

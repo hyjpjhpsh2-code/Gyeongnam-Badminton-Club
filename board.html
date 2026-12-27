@@ -57,7 +57,7 @@ h1 { margin: 0; font-size: clamp(20px, 2.2vw, 42px); }
 <section id="rest" hidden><b>휴식</b></section>
 <section id="rec" hidden><h2>개인 기록</h2><p id="honors"></p><ul id="recList"></ul></section>
 <script src="engine.js?v=92e58447"></script>
-<script src="fx.js?v=1a742087"></script>
+<script src="fx.js?v=ef84c382"></script>
 <script src="shared.js?v=2667aedb"></script>
 <script src="cloud.js?v=546b9e0b"></script>
 <script>
@@ -106,9 +106,6 @@ async function show(d) {
     const names = [...d.teams.blue, ...d.teams.white], side = Object.fromEntries([...was.teams.blue.map(n => [n, 'blue']), ...was.teams.white.map(n => [n, 'white'])]);
     const moved = [...d.teams.blue.filter(n => side[n] !== 'blue'), ...d.teams.white.filter(n => side[n] !== 'white')].length;
     if (names.length >= 4 && moved >= Math.max(4, names.length * .25)) await Fx.split(d.teams);
-    const list = x => [...x.courts, ...x.next], seen = new Set(list(was).map(m => m.id));
-    const fresh = list(d).filter(m => m.no === 1 && !seen.has(m.id) && m.score.every(v => v === null)); // 연출은 1라운드만. 다음 라운드는 경기 중에 만들므로 화면을 가리지 않는다
-    if (fresh.length) await Fx.reveal({ title: `${fresh[0].no}라운드 대진`, names, matches: fresh.map(m => ({ ...m, label: m.court ? m.court + '코트' : m.k + '경기' })) });
   }
   draw(d);
   if (d.finale && !was?.finale) Fx.finale(d);

@@ -158,9 +158,9 @@ dialog .hint { margin-bottom: 12px; }
 #strip .call { border: 2px solid var(--main); background: var(--hit); }
 #rounds { margin-top: 0; }
 #roundTabs { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; padding: 3px 3px 6px; margin: 0 -3px; scrollbar-width: none; }
-#roundTabs button { flex: 1 0 92px; min-height: 46px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); line-height: 1.25; }
-#roundTabs span { display: block; font-size: 13px; color: var(--sub); white-space: nowrap; }
-#roundTabs [aria-pressed="true"] { border: 2px solid var(--main); background: var(--hit); font-weight: 700; }
+#roundNav button { flex: 1 0 92px; min-height: 46px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); line-height: 1.25; }
+#roundNav span { display: block; font-size: 13px; color: var(--sub); white-space: nowrap; }
+#roundNav [aria-pressed="true"] { border: 2px solid var(--main); background: var(--hit); font-weight: 700; }
 #roundTabs .can span { color: var(--main); font-weight: 700; }
 #slides { position: relative; display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
 #slides::-webkit-scrollbar { display: none; }
@@ -182,16 +182,18 @@ dialog .hint { margin-bottom: 12px; }
 .lost { opacity: .6; }
 #slides .who .at { margin-left: 4px; padding: 0 4px; font-size: 12px; }
 #roundNav { display: flex; gap: 6px; align-items: flex-start; }
-#addRound { flex: none; width: 52px; min-height: 46px; margin-top: 3px; border: 2px dashed var(--main); border-radius: 10px; background: var(--panel); color: var(--main); font-size: 24px; font-weight: 700; line-height: 1; touch-action: manipulation; }
+#roundNav #liveTab { flex: 0 0 92px; margin-top: 3px; border-color: var(--main); }
+#roundNav { padding-right: 0; }
+#roundTabs { border-left: 2px solid var(--line); padding-left: 6px; margin-left: 0; }
+#slides .courts .hint { padding: 24px 0; text-align: center; }
+#toast { white-space: pre-line; }
 #roundStep { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 #roundStep .btn { min-width: 92px; }
 #endBox { margin-bottom: 12px; border: 2px solid var(--main); }
 #endBox h2, #endBox p { margin: 0 0 6px; }
 #game { width: min(440px, calc(100vw - 20px)); max-height: calc(100dvh - 24px); margin-top: max(12px, 4dvh); padding: 16px; overflow: auto; }
 #game h2 { margin: 0 0 4px; }
-#game h3 { margin: 12px 0 6px; font-size: 20px; }
 #game p { margin: 0 0 8px; }
-#game .final { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
 #game .big { width: 100%; min-height: 56px; font-size: 18px; white-space: normal; }
 #game .pickGame { width: 100%; min-height: 52px; margin-top: 6px; white-space: normal; text-align: left; }
 #game summary { padding: 12px 0; cursor: pointer; }
@@ -199,6 +201,10 @@ dialog .hint { margin-bottom: 12px; }
 .half { display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; text-align: center; }
 .half.blue { border-top: 6px solid var(--blue); }
 .half.white { border-top: 6px solid var(--white); }
+.half .pickWin { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 124px; margin: 0; touch-action: manipulation; }
+.half .pickWin em { margin-top: 4px; font-style: normal; font-size: 13px; color: var(--sub); }
+.half .pickWin[aria-pressed="true"] { border: 3px solid var(--main); background: var(--hit); }
+.half .pickWin[aria-pressed="true"] em { font-size: 16px; font-weight: 700; color: var(--main); }
 .half b { font-size: 14px; color: var(--sub); }
 .half span { font-size: 22px; font-weight: 700; line-height: 1.3; }
 .half .score { width: 100%; height: 60px; margin-top: 6px; font-size: 30px; }
@@ -251,7 +257,7 @@ button.who:hover { background: var(--hit); }
 .score::-webkit-inner-spin-button { display: none; }
 .score.win { border-color: var(--main); background: var(--hit); font-weight: 700; }
 .score.wrong { border: 2px solid var(--warn); color: var(--warn); }
-#toast { position: fixed; z-index: 55; top: 74px; pointer-events: none; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 12px 16px; border: 2px solid var(--main); border-radius: 10px; background: var(--panel); font-weight: 700; box-shadow: 0 6px 18px #0004; }
+#toast { position: fixed; z-index: 55; bottom: 20px; pointer-events: none; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 12px 16px; border: 2px solid var(--main); border-radius: 10px; background: var(--panel); font-weight: 700; box-shadow: 0 6px 18px #0004; }
 #toast:empty { display: none; }
 #late { margin-top: 20px; border: 2px solid var(--main); }
 #late h2 { margin: 0 0 4px; }
@@ -390,7 +396,7 @@ body:not(.basic) #plain { display: none; }
         <div class="setting mo"><label for="easy">왕초보 기준</label><select class="field" id="easy"></select><span class="hint">왕초보와 같은 경기에 들어가는 횟수를 최소로 줄이고 고르게 나눕니다. 다음에 뽑는 대진부터 적용됩니다.</span></div>
         <div class="setting"><label for="staffAdd">운영진</label><div id="staffList" class="seg"></div><select class="field" id="staffAdd"></select><span class="hint">참석한 운영진 중 한 명 이상은 늘 쉬면서 진행을 맡습니다.</span></div>
         <div class="setting mo"><label for="duoA">같은 편</label><div id="duoList" class="seg"></div><select class="field" id="duoA" aria-label="같은 편 첫 번째 사람"></select><select class="field" id="duoB" aria-label="같은 편 두 번째 사람"></select><span class="hint">같은 팀으로 나누고, 처음 뽑는 대진에서 한 편으로 묶어 한 번 이상 함께 뜁니다.</span></div>
-        <div class="setting"><label class="check"><input type="checkbox" id="fx">추첨, 팀 배정 연출 보기</label></div>
+        <div class="setting"><label class="check"><input type="checkbox" id="fx">팀 배정 연출 보기</label></div>
         <button class="btn main" type="button" id="split">청백 팀 나누기</button>
         <button class="btn warn" type="button" id="reset" hidden>팀, 대진 초기화</button>
         <button class="btn" type="button" id="undoMatch2" hidden></button>
@@ -423,12 +429,13 @@ body:not(.basic) #plain { display: none; }
         <button class="btn main" type="button" id="fixBad">쉬는 사람으로 자동 교체</button>
       </div>
       <div id="rounds" hidden>
-        <div id="roundNav"><div id="roundTabs" role="group" aria-label="라운드 선택"></div><button type="button" id="addRound">＋</button></div>
+        <div id="roundNav"><button type="button" id="liveTab"></button><div id="roundTabs" role="group" aria-label="라운드별 대진과 결과"></div></div>
         <div id="slides"></div>
         <div id="roundStep"><button class="btn" type="button" id="stepPrev" aria-label="이전 라운드">◀ 이전</button><strong id="stepText"></strong><button class="btn" type="button" id="stepNext" aria-label="다음 라운드">다음 ▶</button></div>
       </div>
       <button class="btn" type="button" id="undoMatch" hidden></button>
       <div id="roundBar" hidden>
+        <button class="btn" type="button" id="addRound"></button>
         <strong id="roundTitle"></strong>
         <div class="acts">
           <button class="btn" type="button" id="copyImage">이미지로 복사</button>
@@ -523,7 +530,7 @@ body:not(.basic) #plain { display: none; }
 </dialog>
 
 <script src="engine.js?v=92e58447"></script>
-<script src="fx.js?v=1a742087"></script>
+<script src="fx.js?v=ef84c382"></script>
 <script src="shared.js?v=2667aedb"></script>
 <script src="cloud.js?v=546b9e0b" data-role="main"></script>
 <script>
@@ -1037,6 +1044,6 @@ function endDrag(e, drop) {
 window.addEventListener('pointerup', e => endDrag(e, true));
 window.addEventListener('pointercancel', e => endDrag(e, false));
 </script>
-<script src="match.js?v=f27d4ea3"></script>
+<script src="match.js?v=10452e44"></script>
 </body>
 </html>

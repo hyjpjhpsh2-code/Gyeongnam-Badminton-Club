@@ -1,4 +1,4 @@
-// 연출 모음: 대진 추첨, 팀 배정, 총점 변화, 최종 결과. 운영 화면과 현황판이 함께 쓴다.
+// 연출 모음: 팀 배정, 총점 변화, 최종 결과. 운영 화면과 현황판이 함께 쓴다.
 // 데이터는 이미 저장된 뒤에 보여주기만 하므로, 건너뛰거나 닫아도 결과는 같다.
 const Fx = (() => {
   const NAME = { blue: '청팀', white: '백팀' };
@@ -75,33 +75,6 @@ const Fx = (() => {
   function settle(s, hold) {
     s.end.textContent = '닫기'; s.end.onclick = () => s.d.close();
     if (hold) s.later(() => s.d.close(), hold);
-  }
-
-  function reveal({ title, matches, names }) {
-    const s = open(title, 'fx-draw'), courts = matches.map(m => {
-      const box = make('div', 'fx-court'), side = t => { const e = make('div', t); e.append(...m[t].map(() => make('span', '', '?'))); return e; };
-      const mid = make('div', 'mid', m.label);
-      if (m.double) mid.append(make('b', '', '2배'));
-      box.append(side('blue'), mid, side('white'));
-      s.stage.append(box);
-      return { m, box, slots: [...box.querySelectorAll('span')], on: false };
-    });
-    const pool = names.length ? names : matches.flatMap(m => [...m.blue, ...m.white]);
-    const show = c => { c.on = true; c.box.classList.add('on'); [...c.m.blue, ...c.m.white].forEach((n, i) => c.slots[i].textContent = n); };
-    let spin, ended = false;
-    const finish = () => { if (ended) return; ended = true; clearInterval(spin); courts.forEach(show); settle(s, 4000); };
-    if (calm()) finish();
-    else {
-      spin = setInterval(() => { for (const c of courts) if (!c.on) for (const e of c.slots) e.textContent = pool[Math.floor(Math.random() * pool.length)]; }, 70);
-      const gap = Math.min(700, 4200 / courts.length);
-      courts.forEach((c, i) => s.later(() => {
-        show(c);
-        c.box.animate([{ transform: 'scale(1.08)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
-        if (i === courts.length - 1) finish();
-      }, 900 + i * gap));
-      s.end.onclick = finish;
-    }
-    return s.closed.then(() => clearInterval(spin));
   }
 
   // 가운데에 가나다순으로 놓인 참석자 명단에서 한 명씩 뽑혀 자기 팀 자리로 날아간다
@@ -219,5 +192,5 @@ const Fx = (() => {
     else { big.forEach((b, i) => count(b, sum[i], 2600)); s.later(finish, 3300); s.end.onclick = finish; }
     return s.closed;
   }
-  return { reveal, split, count, finale, close: () => now?.close(), get open() { return !!now; } };
+  return { split, count, finale, close: () => now?.close(), get open() { return !!now; } };
 })();
