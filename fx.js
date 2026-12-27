@@ -45,14 +45,19 @@ const Fx = (() => {
 .fx-split.done .ready { opacity: 1; }
 .fx-split.done .pool .card { background: none; }
 @media (max-width: 759px) { .fx-split { grid-template: "pool pool" auto "blue white" 1fr / minmax(0, 1fr) minmax(0, 1fr); } .fx-split .pool { padding: 8px; } }
-.fx-final { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(12px, 3vh, 36px); text-align: center; }
+.fx .stage.fx-final { flex: 1 0 auto; } /* 화면이 낮으면 줄어들지 않고 아래로 넘겨 본다. 줄어들면 제목, 버튼과 겹친다 */
+.fx > h2, .fx > .end { flex-shrink: 0; }
+.fx h2, .fx-final p { word-break: keep-all; text-wrap: balance; }
+.fx:has(.fx-final) { padding-block: clamp(8px, 2.5vh, 40px); }
+.fx:has(.fx-final) h2 { font-size: clamp(22px, min(6.5vw, 6vh), 56px); }
+.fx-final { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(4px, 2.4vh, 36px); text-align: center; }
 .fx-final .nums { flex-shrink: 0; display: grid; grid-template-columns: 1fr 1fr; width: min(900px, 100%); border-radius: 16px; overflow: hidden; }
-.fx-final .nums > div { padding: clamp(10px, min(3vw, 3vh), 40px) 8px; font-size: clamp(18px, 2.4vw, 34px); }
-.fx-final .nums b { display: block; font-size: clamp(56px, min(12vw, 20vh), 170px); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fx-final .nums > div { padding: clamp(4px, min(3vw, 2.2vh), 40px) 8px; font-size: clamp(16px, min(5vw, 3.6vh), 34px); }
+.fx-final .nums b { display: block; font-size: clamp(44px, min(14vw, 16vh), 170px); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .fx-final .blue { background: #1f5fa8; color: #fff; }
 .fx-final .white { background: #edf1ee; color: #18211c; }
-.fx-final .winner { font-size: clamp(38px, min(8vw, 14vh), 110px); font-weight: 800; line-height: 1.1; visibility: hidden; }
-.fx-final p { margin: 0; font-size: clamp(17px, 2vw, 30px); visibility: hidden; }
+.fx-final .winner { font-size: clamp(30px, min(11vw, 11vh), 110px); font-weight: 800; line-height: 1.1; visibility: hidden; }
+.fx-final p { margin: 0; font-size: clamp(16px, min(4.6vw, 3.4vh), 30px); visibility: hidden; }
 .fx-final.done .winner, .fx-final.done p { visibility: visible; }
 .fx canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }`;
   document.head.append(style);

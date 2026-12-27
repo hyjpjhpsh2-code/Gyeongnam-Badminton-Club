@@ -199,6 +199,9 @@ dialog .hint { margin-bottom: 12px; }
 #roundStep { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 #roundStep .btn { min-width: 92px; }
 #endBox { margin-bottom: 12px; border: 2px solid var(--main); }
+#shots { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+#shots h3 { margin: 0 0 8px; font-size: 17px; }
+#shots .hint { margin: 8px 0 0; }
 #endBox .btn:disabled { opacity: .45; }
 #endBox h2, #endBox p { margin: 0 0 6px; }
 #game { width: min(440px, calc(100vw - 20px)); max-height: calc(100dvh - 24px); margin-top: max(12px, 4dvh); padding: 16px; overflow: auto; }
@@ -442,7 +445,7 @@ body:not(.basic) #plain { display: none; }
       <div class="bar"><h2>점수</h2><a class="btn" href="board.html" target="_blank" rel="noopener">현황판 열기</a></div>
       <div id="total"><div class="blue"><span>청팀</span><b id="sum-blue">0</b><small id="win-blue"></small></div><div class="white"><span>백팀</span><b id="sum-white">0</b><small id="win-white"></small></div></div>
       <div id="tug" aria-hidden="true"><i></i></div>
-      <section class="panel" id="endBox" hidden><h2 id="endTitle"></h2><p id="endText"></p><div class="acts"><button class="btn warn" type="button" id="dropIdle"></button><button class="btn main" type="button" id="end">행사 종료</button><button class="btn" type="button" id="resume"></button></div></section>
+      <section class="panel" id="endBox" hidden><h2 id="endTitle"></h2><p id="endText"></p><div class="acts"><button class="btn warn" type="button" id="dropIdle"></button><button class="btn main" type="button" id="end">행사 종료</button><button class="btn" type="button" id="resume"></button></div><div id="shots" hidden><h3>결과를 이미지로 복사</h3><div class="acts" id="shotList"></div><p class="hint" id="shotText" role="status">누르면 복사됩니다. 카톡 대화창에 붙여넣으세요.</p></div></section>
       <div id="strip" role="group" aria-label="코트 현황"></div>
       <button class="btn main" type="button" id="draw"></button>
       <div id="badBox" hidden>
@@ -551,7 +554,7 @@ body:not(.basic) #plain { display: none; }
 </dialog>
 
 <script src="engine.js?v=89254e1b"></script>
-<script src="fx.js?v=ef84c382"></script>
+<script src="fx.js?v=e5123130"></script>
 <script src="shared.js?v=77ee11f6"></script>
 <script src="cloud.js?v=92970609" data-role="main"></script>
 <script>
@@ -1066,6 +1069,6 @@ function endDrag(e, drop) {
 window.addEventListener('pointerup', e => endDrag(e, true));
 window.addEventListener('pointercancel', e => endDrag(e, false));
 </script>
-<script src="match.js?v=46822558"></script>
+<script src="match.js?v=a7426d2d"></script>
 </body>
 </html>

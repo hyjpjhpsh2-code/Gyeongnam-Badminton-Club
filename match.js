@@ -365,6 +365,8 @@ function renderScore() {
   $('endText').textContent = ended ? `청팀 ${sum[0]}점 ${win[0]}승, 백팀 ${sum[1]}점 ${win[1]}승`
     : left.length ? `남은 경기 ${left.length}개 (${[left.length > idle.length ? `경기 중 ${left.length - idle.length}` : '', idle.length ? `시작 전 ${idle.length}` : ''].filter(Boolean).join(', ')}). 점수를 모두 넣거나 대진을 삭제하면 행사 종료를 누를 수 있습니다.`
     : some ? '남은 경기가 없습니다. 행사 종료를 누르면 최종 결과가 나옵니다.' : '점수를 넣은 경기가 없습니다.';
+  $('shots').hidden = !ended;
+  if (ended && $('shotList').childElementCount !== data.rounds.length + 1) $('shotList').replaceChildren(button('전체 결과', 'main', () => copyShot(data.rounds.map((_, i) => i))), ...data.rounds.map((_, i) => button(`${i + 1}라운드`, '', () => copyShot([i]))));
   $('end').hidden = ended; $('end').disabled = left.length > 0 || !some;
   $('resume').textContent = ended ? '행사 종료 취소' : '대진 생성 다시 시작';
   $('dropIdle').hidden = !idle.length || VIEW_ONLY;
@@ -865,15 +867,18 @@ async function copyText() {
   ok ? status('대진을 글로 복사했습니다.') : status('복사하지 못했습니다.', true);
 }
 // 보고 있는 라운드를 한 장으로 정리한다: 지금까지의 팀 합계, 앞 라운드 결과, 이 라운드 대진(점수가 있으면 점수까지), 쉬는 사람, 기준 시각
-function drawImage() {
-  const W = 1080, now = data.rounds[view], prev = data.rounds[view - 1], { sum, win } = Engine.totals(data.rounds), any = data.rounds.some(r => r.matches.some(scored));
+// shot: 행사가 끝난 뒤 결과만 담을 라운드 번호들. 최종 합계와 그 라운드들의 결과를 그린다
+function drawImage(shot) {
+  const W = 1080, now = data.rounds[shot ? shot[0] : view], prev = shot ? null : data.rounds[view - 1], { sum, win } = Engine.totals(data.rounds), any = data.rounds.some(r => r.matches.some(scored));
   const c = el('canvas'), g = c.getContext('2d'), rest = ready().filter(p => !now.matches.some(m => inMatch(m, p.id))).map(p => p.name);
   const font = (px, bold) => g.font = `${bold ? '700 ' : ''}${px}px "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
   const text = (s, x, y, px, color, max, bold = true) => { font(px, bold); while (g.measureText(s).width > max && px > 14) font(--px, bold); g.fillStyle = color; g.fillText(s, x, y); };
   const lines = []; font(32, false); // 쉬는 사람은 이름이 끊기지 않게 줄을 나눈다
-  for (const n of rest) { const s = lines.length ? lines.at(-1) + ', ' + n : '휴식  ' + n; if (lines.length && g.measureText(s).width > W - 90) lines.push(n); else lines[Math.max(0, lines.length - 1)] = s; }
+  const extra = shot && shot.length > 1 ? Engine.honors(Engine.records(data)) : [];
+  if (!shot) for (const n of rest) { const s = lines.length ? lines.at(-1) + ', ' + n : '휴식  ' + n; if (lines.length && g.measureText(s).width > W - 90) lines.push(n); else lines[Math.max(0, lines.length - 1)] = s; }
   const small = 92, big = 132, over = r => r.matches.every(scored);
   c.width = W; c.height = 100 + (any ? 170 : 0) + (prev ? 80 + small * prev.matches.length + 20 : 0) + 84 + big * now.matches.length + 10 + lines.length * 46 + 84;
+  if (shot) c.height = 100 + 170 + 90 + shot.reduce((h, i) => h + 84 + big * data.rounds[i].matches.length + 14, 0) + (extra.length ? 20 + extra.length * 50 : 0) + 76;
   g.fillStyle = '#0f3526'; g.fillRect(0, 0, W, c.height);
   g.textAlign = 'center'; g.textBaseline = 'middle';
   let y = 100;
@@ -895,26 +900,38 @@ function drawImage() {
     if (sub) text(sub, W / 2, mid + 24, 24, m.double ? '#8a5a00' : '#46534b', 180, m.double);
     y += h;
   });
+  const t = new Date(), at = `${t.getMonth() + 1}월 ${t.getDate()}일 ${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`;
+  const blob = () => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('image')), 'image/png'));
+  if (shot) {
+    text(sum[0] === sum[1] ? '최종 결과: 무승부' : `최종 결과: ${TEAM[SIDES[sum[0] > sum[1] ? 0 : 1]]} 우승`, W / 2, y + 34, 54, '#ffe08a', W - 80); y += 90;
+    for (const i of shot) { const r = data.rounds[i]; text(`${i + 1}라운드 결과 (${r.target}점 내기)`, W / 2, y + 40, 46, '#ffffff', W - 80); y += 84; rows(r, big, 46); y += 14; }
+    if (extra.length) { y += 20; for (const s of extra) { text(s, W / 2, y + 20, 34, '#cfe2d8', W - 80); y += 50; } }
+    text(`${at} 기준`, W / 2, y + 34, 28, '#cfe2d8', W - 80, false);
+    return blob();
+  }
   if (prev) { text(`${view}라운드 ${over(prev) ? '결과' : '진행 상황'}`, W / 2, y + 36, 42, '#cfe2d8', W - 80); y += 80; rows(prev, small, 38); y += 20; }
   text(`${view + 1}라운드 ${over(now) ? '결과' : '대진'} (${now.target}점 내기)`, W / 2, y + 38, 52, '#ffffff', W - 80); y += 84;
   rows(now, big, 46); y += 10;
   for (const s of lines) { text(s, W / 2, y + 22, 32, '#cfe2d8', W - 80, false); y += 46; }
-  const t = new Date(), at = `${t.getMonth() + 1}월 ${t.getDate()}일 ${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`;
   text(`${at} 기준, 이후 변경은 현장 화면 확인`, W / 2, y + 42, 32, '#ffe08a', W - 80);
-  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('image')), 'image/png'));
+  return blob();
+}
+async function copyShot(shot) {
+  const name = shot.length > 1 ? '전체 결과' : `${shot[0] + 1}라운드 결과`;
+  $('shotText').textContent = await sendImage(drawImage(shot), name) ? `${name} 이미지를 복사했습니다. 카톡 대화창에 붙여넣으세요.` : `이 브라우저는 이미지 복사를 지원하지 않아 '${name}' 파일로 저장했습니다.`;
+}
+// 이미지를 복사하고 true를 돌려준다. 이미지 복사를 막는 브라우저에서는 파일로 저장하고 false를 돌려준다
+async function sendImage(blob, name) {
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); return true; } catch {
+    const a = el('a'); a.href = URL.createObjectURL(await blob); a.download = `${name}.png`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    return false;
+  }
 }
 async function copyImage() {
   const list = copyList();
   if (!list.length) return status('복사할 대진이 없습니다.', true);
-  const blob = drawImage();
-  try {
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-    status('대진 이미지를 복사했습니다. 카톡에 붙여넣으세요.');
-  } catch { // 이미지 복사를 막는 브라우저에서는 파일로 저장한다
-    const a = el('a'); a.href = URL.createObjectURL(await blob); a.download = `${view + 1}라운드.png`; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    status('이 브라우저는 이미지 복사를 지원하지 않아 파일로 저장했습니다.');
-  }
+  status(await sendImage(drawImage(), `${view + 1}라운드`) ? '대진 이미지를 복사했습니다. 카톡에 붙여넣으세요.' : '이 브라우저는 이미지 복사를 지원하지 않아 파일로 저장했습니다.');
 }
 $('copyText').onclick = copyText;
 $('copyImage').onclick = copyImage;
